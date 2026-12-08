@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ page.title | default: site.title }} | {{ site.title }}</title>
+    <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}">
+</head>
+<body>
+
+    <!-- Reading Progress Bar -->
+    <div id="reading-progress" aria-hidden="true"></div>
+
+    <!-- Mobile Header -->
+    <header class="mobile-header">
+        <button class="icon-btn" id="menu-toggle" aria-label="Open Navigation">☰</button>
+        <a href="{{ '/' | relative_url }}" class="mobile-brand">{{ site.title }}</a>
+        <div class="header-tools">
+            <button class="icon-btn" id="mobile-font-inc" title="Increase Font">A+</button>
+            <button class="icon-btn" id="mobile-theme-toggle" title="Toggle Theme">◐</button>
+        </div>
+    </header>
+
+    <!-- Mobile Backdrop -->
+    <div class="nav-overlay" id="nav-overlay"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <a href="{{ '/' | relative_url }}" class="brand-title">{{ site.title }}</a>
+            <button class="icon-btn desktop-only" id="zen-toggle" title="Toggle Focus Mode">◧</button>
+        </div>
+
+        <!-- Typography & Theme Controls -->
+        <div class="control-bar">
+            <button class="tool-btn" id="theme-toggle" title="Switch Light/Dark Mode">◐ Mode</button>
+            <div class="font-controls">
+                <button class="tool-btn" id="font-dec" title="Decrease Font Size">A-</button>
+                <button class="tool-btn" id="font-inc" title="Increase Font Size">A+</button>
+            </div>
+        </div>
+
+        <!-- Client-Side Search Input -->
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="{{ site.ui.search_placeholder }}" autocomplete="off">
+            <button id="search-clear" class="search-clear" hidden>&times;</button>
+        </div>
+
+        <!-- Active Tag Filter Indicator -->
+        <div id="active-tag-banner" class="tag-banner" hidden>
+            <span>Tag: <strong id="active-tag-name"></strong></span>
+            <button id="clear-tag-btn" title="{{ site.ui.clear_filter }}">&times;</button>
+        </div>
+
+        <!-- Search Results Container -->
+        <div id="search-results" class="search-results" hidden></div>
+
+        <!-- Directory-Based Navigation -->
+        <nav class="nav-tree" id="nav-tree">
+            {% assign valid_pages = site.html_pages | where_exp: "p", "p.url != '/404.html'" | sort: "path" %}
+            
+            <!-- Root Pages (e.g., index.md) -->
+            <ul class="nav-list root-list">
+                {% for p in valid_pages %}
+                    {% assign parts = p.path | split: "/" %}
+                    {% if parts.size == 1 %}
+                        {% include_cached_or_inline_nav %}
+                        {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
+                        {% if raw_name == "index" %}
+                            {% assign clean_label = "Overview" %}
+                        {% else %}
+                            {% assign clean_label = raw_name | replace: "-", " " | replace: "_", " " %}
+                        {% endif %}
+                        
+                        <!-- Extract custom menu override if present: <!-- menu: Custom Name --> -->
+                        {% assign menu_label = clean_label %}
+                        {% if p.content contains "<!-- menu:" %}
+                            {% assign m_split = p.content | split: "<!-- menu:" %}
+                            {% assign menu_label = m_split[1] | split: "-->" | first | strip %}
+                        {% endif %}
+
+                        <!-- Extract first H1 for hover tooltip -->
+                        {% assign h1_title = p.title | default: clean_label %}
+                        {% if p.content contains "# " %}
+                            {% assign lines = p.content | newline_to_br | split: "<br />" %}
+                            {% for line in lines %}
+                                {% assign trimmed = line | strip %}
+                                {% if trimmed startswith "# " %}
+                                    {% assign h1_title = trimmed | remove_first: "# " | strip %}
+                                    {% break %}
+                                {% endif %}
+                            {% endfor %}
+                        {% endif %}
+
+                        <li class="nav-item" data-url="{{ p.url | relative_url }}">
+                            <a href="{{ p.url | relative_url }}" 
+                               class="nav-link {% if page.url == p.url %}active{% endif %}"
+                               title="{{ h1_title | escape }}">
+                                {{ menu_label }}
+                            </a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+
+            <!-- Subdirectory Sections -->
+            {% assign last_dir = "" %}
+            {% for p in valid_pages %}
+                {% assign parts = p.path | split: "/" %}
+                {% if parts.size > 1 %}
+                    {% assign current_dir = parts[0] %}
+                    {% if current_dir != last_dir %}
+                        {% if last_dir != "" %}</ul></details>{% endif %}
+                        <details class="nav-section" open>
+                            <summary class="nav-section-title">{{ current_dir | replace: "-", " " | replace: "_", " " }}</summary>
+                            <ul class="nav-list">
+                        {% assign last_dir = current_dir %}
+                    {% endif %}
+
+                    <!-- Strip leading sorting digits (e.g., 01-filename -> filename) -->
+                    {% assign raw_name = p.name | replace: ".md", "" %}
+                    {% assign name_parts = raw_name | split: "-" %}
+                    {% assign first_token = name_parts[0] | plus: 0 %}
+                    {% if first_token > 0 or name_parts[0] == "00" or name_parts[0] == "0" %}
+                        {% assign stripped_name = raw_name | remove_first: name_parts[0] | remove_first: "-" %}
+                    {% else %}
+                        {% assign stripped_name = raw_name %}
+                    {% endif %}
+                    {% assign clean_label = stripped_name | replace: "-", " " | replace: "_", " " | capitalize %}
+
+                    <!-- Check for <!-- menu: Label --> override -->
+                    {% assign menu_label = clean_label %}
+                    {% if p.content contains "<!-- menu:" %}
+                        {% assign m_split = p.content | split: "<!-- menu:" %}
+                        {% assign menu_label = m_split[1] | split: "-->" | first | strip %}
+                    {% endif %}
+
+                    <!-- Extract first H1 for hover tooltip -->
+                    {% assign h1_title = p.title | default: clean_label %}
+                    {% if p.content contains "# " %}
+                        {% assign lines = p.content | newline_to_br | split: "<br />" %}
+                        {% for line in lines %}
+                            {% assign trimmed = line | strip %}
+                            {% if trimmed startswith "# " %}
+                                {% assign h1_title = trimmed | remove_first: "# " | strip %}
+                                {% break %}
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+
+                    <li class="nav-item" data-url="{{ p.url | relative_url }}">
+                        <a href="{{ p.url | relative_url }}" 
+                           class="nav-link {% if page.url == p.url %}active{% endif %}"
+                           title="{{ h1_title | escape }}">
+                            {{ menu_label }}
+                        </a>
+                    </li>
+                {% endif %}
+            {% endfor %}
+            {% if last_dir != "" %}</ul></details>{% endif %}
+        </nav>
+    </aside>
+
+    <!-- Floating Zen Restore Button -->
+    <button class="zen-restore-btn" id="zen-restore" title="Show Sidebar">☰</button>
+
+    <!-- Main Content Area -->
+    <main class="main-container">
+        <div class="content-wrapper">
+            <article class="article-body" id="article-content">
+                <!-- Article Metadata Header (Populated dynamically via JS from H1 & footer metadata) -->
+                <div class="article-meta-top" id="article-meta-top">
+                    <span id="reading-time"></span>
+                    <span id="article-date-top"></span>
+                </div>
+
+                <!-- Collapsible Table of Contents -->
+                <details class="toc-box" id="toc-box" hidden>
+                    <summary>{{ site.ui.toc_title }}</summary>
+                    <ul id="toc-list"></ul>
+                </details>
+
+                <!-- Rendered Markdown Content -->
+                <div class="markdown-body" id="markdown-body">
+                    {{ content }}
+                </div>
+
+                <!-- Parsed Tags & Timestamp Footer -->
+                <div class="article-meta-bottom" id="article-meta-bottom" hidden>
+                    <div class="tag-list" id="article-tags"></div>
+                    <div class="timestamp" id="article-timestamp"></div>
+                </div>
+            </article>
+
+            <!-- Sequential Prev / Next Navigation (Populated cleanly from sidebar order) -->
+            <nav class="page-nav" id="page-nav" aria-label="Page navigation">
+                <a href="#" class="nav-card prev" id="nav-prev" hidden>
+                    <span class="nav-dir">← {{ site.ui.prev_label }}</span>
+                    <span class="nav-card-title" id="nav-prev-title"></span>
+                </a>
+                <a href="#" class="nav-card next" id="nav-next" hidden>
+                    <span class="nav-dir">{{ site.ui.next_label }} →</span>
+                    <span class="nav-card-title" id="nav-next-title"></span>
+                </a>
+            </nav>
+
+            <!-- Site Footer -->
+            <footer class="site-footer">
+                <span>{{ site.description }}</span>
+                <span>&copy; {{ site.time | date: "%Y" }} {{ site.author }}</span>
+            </footer>
+        </div>
+    </main>
+
+    <script>
+        window.XGITSLATE_CONFIG = {
+            searchUrl: "{{ '/search.json' | relative_url }}",
+            siteTitle: "{{ site.title | escape }}"
+        };
+    </script>
+    <script src="{{ '/assets/js/app.js' | relative_url }}"></script>
+</body>
+</html>
