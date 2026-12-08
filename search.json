@@ -4,11 +4,12 @@ layout: null
 [
   {% assign valid_pages = site.html_pages | where_exp: "p", "p.url != '/404.html'" | sort: "path" %}
   {% for p in valid_pages %}
-    {% assign h1_title = p.name | replace: ".md", "" %}
+    {% assign h1_title = p.title | default: p.name | replace: ".md", "" %}
     {% assign lines = p.content | newline_to_br | split: "<br />" %}
     {% for line in lines %}
       {% assign trimmed = line | strip %}
-      {% if trimmed startswith "# " %}
+      {% assign prefix_h1 = trimmed | slice: 0, 2 %}
+      {% if prefix_h1 == "# " %}
         {% assign h1_title = trimmed | remove_first: "# " | strip %}
         {% break %}
       {% endif %}
@@ -17,7 +18,8 @@ layout: null
     {% assign extracted_tags = "" %}
     {% for line in lines reversed %}
       {% assign trimmed = line | strip %}
-      {% if trimmed startswith "tags:" %}
+      {% assign prefix_tags = trimmed | slice: 0, 5 %}
+      {% if prefix_tags == "tags:" %}
         {% assign extracted_tags = trimmed | remove_first: "tags:" | strip %}
         {% break %}
       {% endif %}
