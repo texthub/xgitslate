@@ -64,7 +64,6 @@
                 {% for p in valid_pages %}
                     {% assign parts = p.path | split: "/" %}
                     {% if parts.size == 1 %}
-                        {% include_cached_or_inline_nav %}
                         {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
                         {% if raw_name == "index" %}
                             {% assign clean_label = "Overview" %}
