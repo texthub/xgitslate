@@ -84,7 +84,8 @@
                             {% assign lines = p.content | newline_to_br | split: "<br />" %}
                             {% for line in lines %}
                                 {% assign trimmed = line | strip %}
-                                {% if trimmed startswith "# " %}
+                                {% assign prefix_h1 = trimmed | slice: 0, 2 %}
+                                {% if prefix_h1 == "# " %}
                                     {% assign h1_title = trimmed | remove_first: "# " | strip %}
                                     {% break %}
                                 {% endif %}
@@ -140,7 +141,8 @@
                         {% assign lines = p.content | newline_to_br | split: "<br />" %}
                         {% for line in lines %}
                             {% assign trimmed = line | strip %}
-                            {% if trimmed startswith "# " %}
+                            {% assign prefix_h1 = trimmed | slice: 0, 2 %}
+                            {% if prefix_h1 == "# " %}
                                 {% assign h1_title = trimmed | remove_first: "# " | strip %}
                                 {% break %}
                             {% endif %}
