@@ -20,6 +20,7 @@ Most static site generators force writers to wrap their thoughts in configuratio
 
 | Key | Action |
 | :--- | :--- |
+
 | `/` | Focus the sidebar search bar |
 | `←` / `→` | Navigate to the previous or next document |
 | `Esc` | Exit search input |
