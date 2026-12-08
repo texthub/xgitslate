@@ -1,0 +1,31 @@
+# Site Identity
+title: xgitslate
+author: sn
+description: A zero-frontmatter, high-contrast publishing engine for GitHub Pages.
+
+# Build Settings
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
+
+# Default Layout (Enables zero-frontmatter Markdown files)
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: "default"
+
+# Exclude non-site files from build
+exclude:
+  - README.md
+  - Gemfile
+  - Gemfile.lock
+
+# UI Labels (English defaults, configurable without touching HTML)
+ui:
+  search_placeholder: "Search texts or #tags... (/)"
+  clear_filter: "Clear tag filter"
+  prev_label: "Previous"
+  next_label: "Next"
+  toc_title: "Contents"
