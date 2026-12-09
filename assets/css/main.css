@@ -178,9 +178,14 @@ body.nav-open .nav-overlay {
     color: var(--text-primary);
     font-size: 0.78rem;
     font-weight: 600;
-    padding: 0.3rem 0.55rem;
+    padding: 0.35rem 0.65rem;
     border-radius: 4px;
     cursor: pointer;
+    font-family: inherit;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
 }
 
 .tool-btn:hover {
@@ -253,7 +258,7 @@ body.nav-open .nav-overlay {
     margin-top: 0.15rem;
 }
 
-/* --- Tag Filter Banner (Only visible when a tag pill is clicked) --- */
+/* --- Tag Filter Banner --- */
 .tag-banner {
     display: flex;
     justify-content: space-between;
@@ -405,12 +410,110 @@ body.nav-open .nav-overlay {
     flex-direction: column;
 }
 
+/* --- Top Metadata & Citation/Export Trigger --- */
 .article-meta-top {
     display: flex;
-    gap: 1rem;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
     font-size: 0.8rem;
     color: var(--text-muted);
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.85rem;
+}
+
+.meta-top-left {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.export-toggle-btn {
+    background: none;
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-family: inherit;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.export-toggle-btn:hover,
+.export-toggle-btn[aria-expanded="true"] {
+    color: var(--text-primary);
+    border-color: var(--border-color);
+    background: var(--bg-secondary);
+}
+
+/* --- Collapsible Citation & Export Box --- */
+.export-drawer {
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    border-radius: 4px;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.84rem;
+}
+
+.export-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-bottom: 0.85rem;
+    margin-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.export-block {
+    margin-bottom: 0.85rem;
+}
+
+.export-block:last-child {
+    margin-bottom: 0;
+}
+
+.export-block-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 0.35rem;
+}
+
+.copy-mini-btn {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-size: 0.72rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.copy-mini-btn:hover {
+    border-color: var(--text-primary);
+}
+
+.export-code-box {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 3px;
+    padding: 0.55rem 0.75rem;
+    font-family: "JetBrains Mono", "Fira Code", monospace;
+    font-size: 0.76rem;
+    line-height: 1.45;
+    color: var(--text-primary);
+    word-break: break-word;
+    margin: 0;
+}
+
+.bibtex-pre {
+    white-space: pre-wrap;
+    overflow-x: auto;
 }
 
 /* --- Collapsible TOC --- */
@@ -419,7 +522,7 @@ body.nav-open .nav-overlay {
     background: var(--bg-secondary);
     border-radius: 4px;
     padding: 0.75rem 1rem;
-    margin: 1.5rem 0 2rem 0;
+    margin: 1.25rem 0 2rem 0;
     font-size: 0.88rem;
 }
 
@@ -542,7 +645,7 @@ body.nav-open .nav-overlay {
     font-weight: 600;
 }
 
-/* --- Parsed Bottom Metadata (Tags & Timestamp) --- */
+/* --- Parsed Bottom Metadata (Tags, Author & Timestamp) --- */
 .article-meta-bottom {
     margin-top: 3rem;
     padding-top: 1.25rem;
@@ -576,7 +679,7 @@ body.nav-open .nav-overlay {
     color: var(--text-primary);
 }
 
-.timestamp {
+.author-timestamp {
     font-size: 0.8rem;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
@@ -647,7 +750,7 @@ body.nav-open .nav-overlay {
 
 /* --- Print Stylesheet --- */
 @media print {
-    .sidebar, .mobile-header, .nav-overlay, .zen-restore-btn, .page-nav, #reading-progress {
+    .sidebar, .mobile-header, .nav-overlay, .zen-restore-btn, .page-nav, #reading-progress, .export-toggle-btn, .export-drawer {
         display: none !important;
     }
     .main-container {
