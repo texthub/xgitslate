@@ -1,13 +1,14 @@
 /**
  * xgitslate — Client-Side Engine
- * Handles zero-frontmatter metadata parsing (menu, tags & datetime),
- * TOC generation, live search, tag filtering, and keyboard navigation.
+ * Handles zero-frontmatter metadata parsing (menu, author/autor, tags & datetime),
+ * academic citation & BibTeX generation, TOC, live search, tag filtering, and keyboard shortcuts.
  */
 
 document.addEventListener("DOMContentLoaded", () => {
     initThemeAndTypography();
     initSidebarAndZenMode();
-    parseTrailingMetadata();
+    const meta = parseTrailingMetadata();
+    initCitationAndExport(meta);
     buildTableOfContents();
     calculateReadingTime();
     buildSequentialNavigation();
@@ -55,15 +56,26 @@ function initSidebarAndZenMode() {
     document.getElementById("zen-restore")?.addEventListener("click", toggleZen);
 }
 
-/* --- 3. Parse Trailing Menu, Tags & Datetime (Order & Blank-Line Independent) --- */
+/* --- 3. Parse Trailing Menu, Author/Autor, Tags & Datetime --- */
 function parseTrailingMetadata() {
     const mdBody = document.getElementById("markdown-body");
-    if (!mdBody) return;
+    const defaultAuthor = window.XGITSLATE_CONFIG?.defaultAuthor || "";
+    const siteTitle = window.XGITSLATE_CONFIG?.siteTitle || document.title;
+
+    let articleTitle = siteTitle;
+    let effectiveAuthor = defaultAuthor;
+    let tags = [];
+    let timestamp = "";
+
+    if (!mdBody) {
+        return { title: articleTitle, author: effectiveAuthor, tags, timestamp };
+    }
 
     // Sync browser <title> with rendered H1 if present
     const firstH1 = mdBody.querySelector("h1");
-    if (firstH1 && window.XGITSLATE_CONFIG) {
-        document.title = `${firstH1.textContent.trim()} | ${window.XGITSLATE_CONFIG.siteTitle}`;
+    if (firstH1) {
+        articleTitle = firstH1.textContent.trim();
+        document.title = `${articleTitle} | ${siteTitle}`;
     }
 
     // Remove trailing empty paragraphs if any exist
@@ -72,14 +84,10 @@ function parseTrailingMetadata() {
     }
 
     const paragraphs = Array.from(mdBody.querySelectorAll("p"));
-    if (paragraphs.length === 0) return;
-
-    let tags = [];
-    let timestamp = "";
     const dateRegex = /^\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?$/;
 
-    // Inspect up to the last 4 paragraphs at the bottom of the document
-    const tailCandidates = paragraphs.slice(-4);
+    // Inspect up to the last 5 paragraphs at the bottom of the document
+    const tailCandidates = paragraphs.slice(-5);
 
     tailCandidates.forEach((p) => {
         const lines = p.innerText.split("\n").map(l => l.trim()).filter(Boolean);
@@ -94,7 +102,10 @@ function parseTrailingMetadata() {
                     .filter(Boolean);
                 tags = Array.from(new Set([...tags, ...parsed]));
             } else if (/^menu:/i.test(line)) {
-                // Processed server-side by Liquid for sidebar label; remove from rendered article
+                // Handled server-side by Liquid for sidebar navigation; strip from article body
+            } else if (/^(author|autor):/i.test(line)) {
+                const parsedAuthor = line.replace(/^(author|autor):/i, "").trim();
+                if (parsedAuthor) effectiveAuthor = parsedAuthor;
             } else if (dateRegex.test(line)) {
                 timestamp = line;
             } else {
@@ -109,13 +120,13 @@ function parseTrailingMetadata() {
         }
     });
 
-    // Render extracted metadata cleanly
+    // Render extracted metadata cleanly in bottom footer bar
     const bottomBar = document.getElementById("article-meta-bottom");
     const tagContainer = document.getElementById("article-tags");
-    const timeContainer = document.getElementById("article-timestamp");
+    const authorTimeContainer = document.getElementById("article-author-timestamp");
     const topDateContainer = document.getElementById("article-date-top");
 
-    if (tags.length > 0 || timestamp) {
+    if (tags.length > 0 || effectiveAuthor || timestamp) {
         bottomBar.hidden = false;
     }
 
@@ -129,13 +140,102 @@ function parseTrailingMetadata() {
         });
     }
 
-    if (timestamp) {
-        timeContainer.textContent = timestamp;
-        if (topDateContainer) topDateContainer.textContent = `Published: ${timestamp}`;
+    const footerParts = [];
+    if (effectiveAuthor) footerParts.push(effectiveAuthor);
+    if (timestamp) footerParts.push(timestamp);
+    if (footerParts.length > 0 && authorTimeContainer) {
+        authorTimeContainer.textContent = footerParts.join(" · ");
     }
+
+    if (timestamp && topDateContainer) {
+        topDateContainer.textContent = timestamp;
+    }
+
+    return {
+        title: articleTitle,
+        author: effectiveAuthor,
+        tags,
+        timestamp
+    };
 }
 
-/* --- 4. Automatic Table of Contents & Heading Anchors --- */
+/* --- 4. Collapsible Citation & Export Drawer --- */
+function initCitationAndExport(meta) {
+    const toggleBtn = document.getElementById("export-toggle-btn");
+    const drawer = document.getElementById("export-drawer");
+    const printBtn = document.getElementById("btn-print-pdf");
+    const citationEl = document.getElementById("citation-text");
+    const bibtexEl = document.getElementById("bibtex-text");
+
+    if (!toggleBtn || !drawer) return;
+
+    toggleBtn.addEventListener("click", () => {
+        const isHidden = drawer.hidden;
+        drawer.hidden = !isHidden;
+        toggleBtn.setAttribute("aria-expanded", String(isHidden));
+    });
+
+    printBtn?.addEventListener("click", () => {
+        window.print();
+    });
+
+    // Build formatted citation & BibTeX string
+    const siteTitle = window.XGITSLATE_CONFIG?.siteTitle || "";
+    const pageUrl = window.location.href.split("#")[0];
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const pubDate = meta.timestamp ? meta.timestamp.slice(0, 10) : todayIso;
+    const pubYear = pubDate.slice(0, 4);
+    const authorDisplay = meta.author || siteTitle;
+
+    if (citationEl) {
+        citationEl.textContent = `${authorDisplay} (${pubYear}): ${meta.title}. ${siteTitle}. ${pageUrl} (Abgerufen: ${todayIso})`;
+    }
+
+    if (bibtexEl) {
+        const authorSlug = authorDisplay
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "")
+            .slice(0, 14) || "author";
+        const titleSlug = meta.title
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "")
+            .slice(0, 14) || "article";
+        const bibKey = `${authorSlug}${pubYear}${titleSlug}`;
+
+        bibtexEl.textContent = [
+            `@misc{${bibKey},`,
+            `  author = {${authorDisplay}},`,
+            `  title = {${meta.title}},`,
+            `  year = {${pubYear}},`,
+            `  howpublished = {${siteTitle}},`,
+            `  url = {${pageUrl}},`,
+            `  note = {Abgerufen am ${todayIso}}`,
+            `}`
+        ].join("\n");
+    }
+
+    // One-click clipboard copy handlers
+    document.querySelectorAll(".copy-mini-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const targetId = btn.getAttribute("data-copy-target");
+            const targetEl = document.getElementById(targetId);
+            if (!targetEl) return;
+
+            try {
+                await navigator.clipboard.writeText(targetEl.textContent);
+                const orig = window.XGITSLATE_CONFIG?.copyLabel || "Kopieren";
+                btn.textContent = window.XGITSLATE_CONFIG?.copiedLabel || "Kopiert ✓";
+                setTimeout(() => {
+                    btn.textContent = orig;
+                }, 1800);
+            } catch (err) {
+                console.warn("Clipboard copy failed:", err);
+            }
+        });
+    });
+}
+
+/* --- 5. Automatic Table of Contents & Heading Anchors --- */
 function buildTableOfContents() {
     const mdBody = document.getElementById("markdown-body");
     const tocBox = document.getElementById("toc-box");
@@ -154,7 +254,7 @@ function buildTableOfContents() {
         anchor.href = `#${h2.id}`;
         anchor.className = "heading-anchor";
         anchor.textContent = "#";
-        anchor.setAttribute("aria-label", "Link to section");
+        anchor.setAttribute("aria-label", "Link zum Abschnitt");
         h2.appendChild(anchor);
 
         const li = document.createElement("li");
@@ -168,7 +268,7 @@ function buildTableOfContents() {
     tocBox.hidden = false;
 }
 
-/* --- 5. Estimated Reading Time --- */
+/* --- 6. Estimated Reading Time --- */
 function calculateReadingTime() {
     const mdBody = document.getElementById("markdown-body");
     const target = document.getElementById("reading-time");
@@ -176,10 +276,10 @@ function calculateReadingTime() {
 
     const words = mdBody.innerText.trim().split(/\s+/).length;
     const minutes = Math.max(1, Math.round(words / 200));
-    target.textContent = `${minutes} min read`;
+    target.textContent = `${minutes} min Lesezeit`;
 }
 
-/* --- 6. Build Prev/Next Links Directly from Sidebar Order --- */
+/* --- 7. Build Prev/Next Links Directly from Sidebar Order --- */
 function buildSequentialNavigation() {
     const navLinks = Array.from(document.querySelectorAll("#nav-tree .nav-link"));
     const activeIndex = navLinks.findIndex(link => link.classList.contains("active"));
@@ -203,7 +303,7 @@ function buildSequentialNavigation() {
     }
 }
 
-/* --- 7. Live Search & Tag Filtering --- */
+/* --- 8. Live Search & Tag Filtering --- */
 let searchIndex = [];
 
 async function initSearchAndTagFilter() {
@@ -245,7 +345,7 @@ async function initSearchAndTagFilter() {
                     <span class="search-result-meta">${m.path}${m.tags ? " · #" + m.tags.split(/\s+/).join(" #") : ""}</span>
                 </a>
             `).join("")
-            : `<div class="search-result-item">No matching documents found.</div>`;
+            : `<div class="search-result-item">Keine passenden Dokumente gefunden.</div>`;
 
         resultsBox.hidden = false;
     });
@@ -292,7 +392,7 @@ function clearTagFilter() {
     document.querySelectorAll("#nav-tree .nav-item").forEach(item => item.classList.remove("filtered-out"));
 }
 
-/* --- 8. Reading Progress Bar --- */
+/* --- 9. Reading Progress Bar --- */
 function initReadingProgress() {
     const bar = document.getElementById("reading-progress");
     if (!bar) return;
@@ -305,7 +405,7 @@ function initReadingProgress() {
     }, { passive: true });
 }
 
-/* --- 9. Keyboard Shortcuts (/, Left, Right) --- */
+/* --- 10. Keyboard Shortcuts (/, Left, Right) --- */
 function initKeyboardShortcuts() {
     document.addEventListener("keydown", (e) => {
         const tag = document.activeElement.tagName.toLowerCase();
