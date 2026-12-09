@@ -1,31 +1,44 @@
-# Site Identity
 title: xgitslate
-author: sn
-description: A zero-frontmatter, high-contrast publishing engine for GitHub Pages.
+description: Minimalist, high-contrast GitHub Pages publishing theme for structured Markdown repositories.
+author: Sven
+branch: main
 
-# Build Settings
 markdown: kramdown
 kramdown:
   input: GFM
-  syntax_highlighter: rouge
+  hard_wrap: false
 
-# Default Layout (Enables zero-frontmatter Markdown files)
+plugins:
+  - jekyll-remote-theme
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings
+  - jekyll-relative-links
+
+# Default Layout Assignment for all Markdown files without Frontmatter
 defaults:
   - scope:
       path: ""
     values:
       layout: "default"
 
-# Exclude non-site files from build
+# UI Strings (Customizable per repository)
+ui:
+  search_placeholder: "Texte oder #tags suchen... (/)"
+  toc_title: "Inhaltsverzeichnis"
+  prev_label: "Zurück"
+  next_label: "Weiter"
+  clear_filter: "Filter zurücksetzen"
+  export_trigger: "Zitieren & Export"
+  print_label: "Drucken / PDF speichern"
+  raw_md_label: "Markdown-Quelle (.md)"
+  citation_label: "Zitiervorschlag"
+  bibtex_label: "BibTeX"
+  copy_label: "Kopieren"
+  copied_label: "Kopiert ✓"
+
 exclude:
-  - README.md
   - Gemfile
   - Gemfile.lock
-
-# UI Labels (English defaults, configurable without touching HTML)
-ui:
-  search_placeholder: "Search texts or #tags... (/)"
-  clear_filter: "Clear tag filter"
-  prev_label: "Previous"
-  next_label: "Next"
-  toc_title: "Contents"
+  - README.md
+  - LICENSE
+  - "*.gemspec"
