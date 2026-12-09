@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ page.title | default: site.title }} | {{ site.title }}</title>
     <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}">
+    {% assign custom_svg = site.static_files | where: "path", "/favicon.svg" | first %}
+    {% assign custom_png = site.static_files | where: "path", "/favicon.png" | first %}
+    {% assign custom_ico = site.static_files | where: "path", "/favicon.ico" | first %}
+    {% if custom_svg %}
+        <link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml">
+    {% elsif custom_png %}
+        <link rel="icon" href="{{ '/favicon.png' | relative_url }}" type="image/png">
+    {% elsif custom_ico %}
+        <link rel="icon" href="{{ '/favicon.ico' | relative_url }}" sizes="any">
+    {% else %}
+        {% assign initial = site.title | default: "x" | slice: 0, 1 | downcase %}
+        <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111827'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='18' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3E{{ initial }}%3C/text%3E%3C/svg%3E">
+    {% endif %}
 </head>
 <body>
 
