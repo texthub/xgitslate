@@ -1,4 +1,3 @@
-<!-- menu: Minimalist Design -->
 # Why High-Contrast Typography Outlasts Decorative Interfaces
 
 Modern web publishing frequently buries written thought beneath cookie banners, floating widgets, and low-contrast gray typography. A reading interface should behave like well-typeset paper: quiet, predictable, and structurally transparent.
@@ -17,5 +16,5 @@ Because **xgitslate** includes a dedicated print stylesheet, triggering the brow
 
 
 tags: typography minimalism design reading-experience
-
+menu: Minimalist Design
 2026-12-08 21:42
