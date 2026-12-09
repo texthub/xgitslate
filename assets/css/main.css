@@ -36,6 +36,10 @@
     box-sizing: border-box;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 html {
     scroll-behavior: smooth;
 }
@@ -249,13 +253,14 @@ body.nav-open .nav-overlay {
     margin-top: 0.15rem;
 }
 
-/* --- Tag Filter Banner --- */
+/* --- Tag Filter Banner (Only visible when a tag pill is clicked) --- */
 .tag-banner {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: var(--accent);
-    color: var(--bg-primary);
+    background: var(--bg-primary);
+    border: 1px solid var(--text-primary);
+    color: var(--text-primary);
     padding: 0.35rem 0.65rem;
     border-radius: 4px;
     font-size: 0.8rem;
@@ -308,6 +313,7 @@ body.nav-open .nav-overlay {
     color: var(--text-secondary);
     text-decoration: none;
     border-radius: 4px;
+    border-left: 2px solid transparent;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -319,8 +325,9 @@ body.nav-open .nav-overlay {
 }
 
 .nav-link.active {
-    color: var(--bg-primary);
-    background: var(--accent);
+    color: var(--text-primary);
+    background: var(--accent-subtle);
+    border-left: 2px solid var(--text-primary);
     font-weight: 600;
 }
 
