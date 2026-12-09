@@ -16,12 +16,17 @@ layout: null
     {% endfor %}
 
     {% assign extracted_tags = "" %}
+    {% assign checked_non_empty = 0 %}
     {% for line in lines reversed %}
       {% assign trimmed = line | strip %}
-      {% assign prefix_tags = trimmed | slice: 0, 5 %}
-      {% if prefix_tags == "tags:" %}
-        {% assign extracted_tags = trimmed | remove_first: "tags:" | strip %}
-        {% break %}
+      {% if trimmed != "" %}
+        {% assign checked_non_empty = checked_non_empty | plus: 1 %}
+        {% assign prefix_tags = trimmed | slice: 0, 5 | downcase %}
+        {% if prefix_tags == "tags:" %}
+          {% assign extracted_tags = trimmed | slice: 5, 500 | downcase | replace: "#", "" | strip %}
+          {% break %}
+        {% endif %}
+        {% if checked_non_empty >= 5 %}{% break %}{% endif %}
       {% endif %}
     {% endfor %}
 
