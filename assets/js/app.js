@@ -1,6 +1,6 @@
 /**
  * xgitslate — Client-Side Engine
- * Handles zero-frontmatter metadata parsing (tags & datetime),
+ * Handles zero-frontmatter metadata parsing (menu, tags & datetime),
  * TOC generation, live search, tag filtering, and keyboard navigation.
  */
 
@@ -55,7 +55,7 @@ function initSidebarAndZenMode() {
     document.getElementById("zen-restore")?.addEventListener("click", toggleZen);
 }
 
-/* --- 3. Parse Trailing Tags & Datetime (Order-Independent) --- */
+/* --- 3. Parse Trailing Menu, Tags & Datetime (Order & Blank-Line Independent) --- */
 function parseTrailingMetadata() {
     const mdBody = document.getElementById("markdown-body");
     if (!mdBody) return;
@@ -66,6 +66,11 @@ function parseTrailingMetadata() {
         document.title = `${firstH1.textContent.trim()} | ${window.XGITSLATE_CONFIG.siteTitle}`;
     }
 
+    // Remove trailing empty paragraphs if any exist
+    while (mdBody.lastElementChild && mdBody.lastElementChild.tagName === "P" && mdBody.lastElementChild.textContent.trim() === "") {
+        mdBody.lastElementChild.remove();
+    }
+
     const paragraphs = Array.from(mdBody.querySelectorAll("p"));
     if (paragraphs.length === 0) return;
 
@@ -73,8 +78,8 @@ function parseTrailingMetadata() {
     let timestamp = "";
     const dateRegex = /^\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?$/;
 
-    // Inspect up to the last 3 paragraphs for trailing metadata lines
-    const tailCandidates = paragraphs.slice(-3);
+    // Inspect up to the last 4 paragraphs at the bottom of the document
+    const tailCandidates = paragraphs.slice(-4);
 
     tailCandidates.forEach((p) => {
         const lines = p.innerText.split("\n").map(l => l.trim()).filter(Boolean);
@@ -83,7 +88,13 @@ function parseTrailingMetadata() {
         lines.forEach((line) => {
             if (/^tags:/i.test(line)) {
                 const rawTags = line.replace(/^tags:/i, "").trim();
-                tags = rawTags.split(/[\s,]+/).map(t => t.replace(/^#/, "")).filter(Boolean);
+                const parsed = rawTags
+                    .split(/[\s,]+/)
+                    .map(t => t.replace(/^#+/, "").toLowerCase().trim())
+                    .filter(Boolean);
+                tags = Array.from(new Set([...tags, ...parsed]));
+            } else if (/^menu:/i.test(line)) {
+                // Processed server-side by Liquid for sidebar label; remove from rendered article
             } else if (dateRegex.test(line)) {
                 timestamp = line;
             } else {
@@ -139,7 +150,6 @@ function buildTableOfContents() {
             h2.id = "section-" + (idx + 1);
         }
 
-        // Add subtle hover anchor link
         const anchor = document.createElement("a");
         anchor.href = `#${h2.id}`;
         anchor.className = "heading-anchor";
@@ -147,7 +157,6 @@ function buildTableOfContents() {
         anchor.setAttribute("aria-label", "Link to section");
         h2.appendChild(anchor);
 
-        // Add to TOC
         const li = document.createElement("li");
         const link = document.createElement("a");
         link.href = `#${h2.id}`;
@@ -222,7 +231,7 @@ async function initSearchAndTagFilter() {
             return;
         }
 
-        const cleanQuery = query.replace(/^#/, "");
+        const cleanQuery = query.replace(/^#+/, "");
         const matches = searchIndex.filter(item =>
             item.title.toLowerCase().includes(cleanQuery) ||
             item.tags.toLowerCase().includes(cleanQuery) ||
@@ -251,14 +260,20 @@ async function initSearchAndTagFilter() {
 }
 
 function filterByTag(tag) {
-    const normalizedTag = tag.toLowerCase();
+    const normalizedTag = tag.replace(/^#+/, "").toLowerCase().trim();
     const banner = document.getElementById("active-tag-banner");
     const tagName = document.getElementById("active-tag-name");
     const navItems = document.querySelectorAll("#nav-tree .nav-item");
 
     const matchingUrls = new Set(
         searchIndex
-            .filter(item => item.tags.toLowerCase().split(/[\s,]+/).includes(normalizedTag))
+            .filter(item =>
+                item.tags
+                    .toLowerCase()
+                    .split(/[\s,]+/)
+                    .map(t => t.replace(/^#+/, ""))
+                    .includes(normalizedTag)
+            )
             .map(item => item.url)
     );
 
@@ -267,7 +282,7 @@ function filterByTag(tag) {
         item.classList.toggle("filtered-out", !matchingUrls.has(url));
     });
 
-    tagName.textContent = `#${tag}`;
+    tagName.textContent = `#${normalizedTag}`;
     banner.hidden = false;
     document.body.classList.add("nav-open");
 }
