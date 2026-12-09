@@ -3,7 +3,56 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ page.title | default: site.title }} | {{ site.title }}</title>
+
+    {%- comment -%} Extract effective H1, Author/Autor, and Date for Scholar/Zotero meta tags {%- endcomment -%}
+    {% assign effective_title = page.title | default: site.title %}
+    {% assign effective_author = site.author %}
+    {% assign effective_date = "" %}
+
+    {% assign lines = page.content | newline_to_br | split: "<br />" %}
+    {% for line in lines %}
+        {% assign trimmed = line | strip %}
+        {% assign prefix_h1 = trimmed | slice: 0, 2 %}
+        {% if prefix_h1 == "# " %}
+            {% assign effective_title = trimmed | remove_first: "# " | strip %}
+            {% break %}
+        {% endif %}
+    {% endfor %}
+
+    {% assign checked_meta = 0 %}
+    {% for line in lines reversed %}
+        {% assign trimmed = line | strip %}
+        {% if trimmed != "" %}
+            {% assign checked_meta = checked_meta | plus: 1 %}
+            {% assign p7 = trimmed | slice: 0, 7 | downcase %}
+            {% assign p6 = trimmed | slice: 0, 6 | downcase %}
+            {% if p7 == "author:" %}
+                {% assign effective_author = trimmed | slice: 7, 200 | strip %}
+            {% elsif p6 == "autor:" %}
+                {% assign effective_author = trimmed | slice: 6, 200 | strip %}
+            {% else %}
+                {% assign first_char = trimmed | slice: 0, 1 %}
+                {% assign fifth_char = trimmed | slice: 4, 1 %}
+                {% if fifth_char == "-" and trimmed.size >= 10 and trimmed.size <= 16 %}
+                    {% assign effective_date = trimmed | slice: 0, 10 %}
+                {% endif %}
+            {% endif %}
+            {% if checked_meta >= 6 %}{% break %}{% endif %}
+        {% endif %}
+    {% endfor %}
+
+    <title>{{ effective_title }} | {{ site.title }}</title>
+
+    <!-- Academic / Zotero / Google Scholar Metadata -->
+    <meta name="citation_title" content="{{ effective_title | escape }}">
+    {% if effective_author != "" and effective_author != nil %}
+        <meta name="citation_author" content="{{ effective_author | escape }}">
+    {% endif %}
+    {% if effective_date != "" %}
+        <meta name="citation_publication_date" content="{{ effective_date | escape }}">
+    {% endif %}
+    <meta name="citation_public_url" content="{{ page.url | absolute_url }}">
+
     <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}">
     {% assign custom_svg = site.static_files | where: "path", "/favicon.svg" | first %}
     {% assign custom_png = site.static_files | where: "path", "/favicon.png" | first %}
@@ -26,11 +75,11 @@
 
     <!-- Mobile Header -->
     <header class="mobile-header">
-        <button class="icon-btn" id="menu-toggle" aria-label="Open Navigation">☰</button>
+        <button class="icon-btn" id="menu-toggle" aria-label="Navigation öffnen">☰</button>
         <a href="{{ '/' | relative_url }}" class="mobile-brand">{{ site.title }}</a>
         <div class="header-tools">
-            <button class="icon-btn" id="mobile-font-inc" title="Increase Font">A+</button>
-            <button class="icon-btn" id="mobile-theme-toggle" title="Toggle Theme">◐</button>
+            <button class="icon-btn" id="mobile-font-inc" title="Schrift vergrößern">A+</button>
+            <button class="icon-btn" id="mobile-theme-toggle" title="Theme wechseln">◐</button>
         </div>
     </header>
 
@@ -41,15 +90,15 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
             <a href="{{ '/' | relative_url }}" class="brand-title">{{ site.title }}</a>
-            <button class="icon-btn desktop-only" id="zen-toggle" title="Toggle Focus Mode">◧</button>
+            <button class="icon-btn desktop-only" id="zen-toggle" title="Fokus-Modus umschalten">◧</button>
         </div>
 
         <!-- Typography & Theme Controls -->
         <div class="control-bar">
-            <button class="tool-btn" id="theme-toggle" title="Switch Light/Dark Mode">◐ Mode</button>
+            <button class="tool-btn" id="theme-toggle" title="Hell/Dunkel wechseln">◐ Mode</button>
             <div class="font-controls">
-                <button class="tool-btn" id="font-dec" title="Decrease Font Size">A-</button>
-                <button class="tool-btn" id="font-inc" title="Increase Font Size">A+</button>
+                <button class="tool-btn" id="font-dec" title="Schrift verkleinern">A-</button>
+                <button class="tool-btn" id="font-inc" title="Schrift vergrößern">A+</button>
             </div>
         </div>
 
@@ -96,7 +145,7 @@
                                     {% assign menu_label = trimmed | slice: 5, 200 | strip %}
                                     {% break %}
                                 {% endif %}
-                                {% if checked_non_empty >= 5 %}{% break %}{% endif %}
+                                {% if checked_non_empty >= 6 %}{% break %}{% endif %}
                             {% endif %}
                         {% endfor %}
 
@@ -160,7 +209,7 @@
                                 {% assign menu_label = trimmed | slice: 5, 200 | strip %}
                                 {% break %}
                             {% endif %}
-                            {% if checked_non_empty >= 5 %}{% break %}{% endif %}
+                            {% if checked_non_empty >= 6 %}{% break %}{% endif %}
                         {% endif %}
                     {% endfor %}
 
@@ -191,33 +240,75 @@
     </aside>
 
     <!-- Floating Zen Restore Button -->
-    <button class="zen-restore-btn" id="zen-restore" title="Show Sidebar">☰</button>
+    <button class="zen-restore-btn" id="zen-restore" title="Navigation einblenden">☰</button>
 
     <!-- Main Content Area -->
     <main class="main-container">
         <div class="content-wrapper">
             <article class="article-body" id="article-content">
+                <!-- Top Meta Row + Collapsible Citation & Export Trigger -->
                 <div class="article-meta-top" id="article-meta-top">
-                    <span id="reading-time"></span>
-                    <span id="article-date-top"></span>
+                    <div class="meta-top-left">
+                        <span id="reading-time"></span>
+                        <span id="article-date-top"></span>
+                    </div>
+                    <button type="button" class="export-toggle-btn" id="export-toggle-btn" aria-expanded="false" aria-controls="export-drawer">
+                        {{ site.ui.export_trigger | default: "Zitieren & Export" }} ▾
+                    </button>
                 </div>
 
+                <!-- Collapsible Citation & Export Drawer -->
+                <div class="export-drawer" id="export-drawer" hidden>
+                    <div class="export-actions-row">
+                        <button type="button" class="tool-btn" id="btn-print-pdf">⎙ {{ site.ui.print_label | default: "Drucken / PDF speichern" }}</button>
+                        {% if site.github.repository_nwo %}
+                            {% assign branch_name = site.branch | default: "main" %}
+                            <a href="https://raw.githubusercontent.com/{{ site.github.repository_nwo }}/{{ branch_name }}/{{ page.path }}" 
+                               class="tool-btn export-link-btn" 
+                               target="_blank" 
+                               rel="noopener">
+                                ▤ {{ site.ui.raw_md_label | default: "Markdown-Quelle (.md)" }}
+                            </a>
+                        {% endif %}
+                    </div>
+
+                    <div class="export-block">
+                        <div class="export-block-header">
+                            <span>{{ site.ui.citation_label | default: "Zitiervorschlag" }}</span>
+                            <button type="button" class="copy-mini-btn" data-copy-target="citation-text">{{ site.ui.copy_label | default: "Kopieren" }}</button>
+                        </div>
+                        <div class="export-code-box" id="citation-text"></div>
+                    </div>
+
+                    <div class="export-block">
+                        <div class="export-block-header">
+                            <span>{{ site.ui.bibtex_label | default: "BibTeX" }}</span>
+                            <button type="button" class="copy-mini-btn" data-copy-target="bibtex-text">{{ site.ui.copy_label | default: "Kopieren" }}</button>
+                        </div>
+                        <pre class="export-code-box bibtex-pre" id="bibtex-text"></pre>
+                    </div>
+                </div>
+
+                <!-- Collapsible Table of Contents -->
                 <details class="toc-box" id="toc-box" hidden>
                     <summary>{{ site.ui.toc_title }}</summary>
                     <ul id="toc-list"></ul>
                 </details>
 
+                <!-- Rendered Markdown Content -->
                 <div class="markdown-body" id="markdown-body">
                     {{ content }}
                 </div>
 
+                <!-- Parsed Tags, Author & Timestamp Footer -->
                 <div class="article-meta-bottom" id="article-meta-bottom" hidden>
                     <div class="tag-list" id="article-tags"></div>
-                    <div class="timestamp" id="article-timestamp"></div>
+                    <div class="author-timestamp" id="article-author-timestamp"></div>
                 </div>
             </article>
 
-            <nav class="page-nav" id="page-nav" aria-label="Page navigation">
+            <!-- Sequential Prev / Next Navigation -->
+            <nav class="page-nav" id="page-nav" aria-label="Seitennavigation">
                 <a href="#" class="nav-card prev" id="nav-prev" hidden>
                     <span class="nav-dir">← {{ site.ui.prev_label }}</span>
                     <span class="nav-card-title" id="nav-prev-title"></span>
@@ -228,6 +319,7 @@
                 </a>
             </nav>
 
+            <!-- Site Footer -->
             <footer class="site-footer">
                 <span>{{ site.description }}</span>
                 <span>&copy; {{ site.time | date: "%Y" }} {{ site.author }}</span>
@@ -238,7 +330,10 @@
     <script>
         window.XGITSLATE_CONFIG = {
             searchUrl: "{{ '/search.json' | relative_url }}",
-            siteTitle: "{{ site.title | escape }}"
+            siteTitle: "{{ site.title | escape }}",
+            defaultAuthor: "{{ site.author | escape }}",
+            copyLabel: "{{ site.ui.copy_label | default: 'Kopieren' | escape }}",
+            copiedLabel: "{{ site.ui.copied_label | default: 'Kopiert ✓' | escape }}"
         };
     </script>
     <script src="{{ '/assets/js/app.js' | relative_url }}"></script>
