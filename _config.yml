@@ -1,7 +1,8 @@
 title: xgitslate
 description: Minimalist, high-contrast GitHub Pages publishing theme for structured Markdown repositories.
-author: Sven
-branch: main
+author: SN
+lang: de
+tts_enabled: true
 
 markdown: kramdown
 kramdown:
@@ -35,6 +36,13 @@ ui:
   bibtex_label: "BibTeX"
   copy_label: "Kopieren"
   copied_label: "Kopiert ✓"
+  tts_trigger: "Vorlesen"
+  tts_play: "Abspielen"
+  tts_pause: "Pause"
+  tts_stop: "Stopp"
+  tts_voice: "Stimme"
+  tts_rate: "Tempo"
+  tts_pitch: "Stimmhöhe"
 
 exclude:
   - Gemfile
