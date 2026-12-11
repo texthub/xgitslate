@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="light">
+<html lang="{{ site.lang | default: 'de' }}" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -31,7 +31,6 @@
             {% elsif p6 == "autor:" %}
                 {% assign effective_author = trimmed | slice: 6, 200 | strip %}
             {% else %}
-                {% assign first_char = trimmed | slice: 0, 1 %}
                 {% assign fifth_char = trimmed | slice: 4, 1 %}
                 {% if fifth_char == "-" and trimmed.size >= 10 and trimmed.size <= 16 %}
                     {% assign effective_date = trimmed | slice: 0, 10 %}
@@ -246,16 +245,56 @@
     <main class="main-container">
         <div class="content-wrapper">
             <article class="article-body" id="article-content">
-                <!-- Top Meta Row + Collapsible Citation & Export Trigger -->
+                <!-- Top Meta Row + TTS Trigger + Collapsible Citation & Export Trigger -->
                 <div class="article-meta-top" id="article-meta-top">
                     <div class="meta-top-left">
                         <span id="reading-time"></span>
                         <span id="article-date-top"></span>
                     </div>
-                    <button type="button" class="export-toggle-btn" id="export-toggle-btn" aria-expanded="false" aria-controls="export-drawer">
-                        {{ site.ui.export_trigger | default: "Zitieren & Export" }} ▾
-                    </button>
+                    <div class="meta-top-right">
+                        {% if site.tts_enabled %}
+                        <button type="button" class="export-toggle-btn" id="tts-toggle-btn" aria-expanded="false" aria-controls="tts-drawer" hidden>
+                            ▶ {{ site.ui.tts_trigger | default: "Vorlesen" }}
+                        </button>
+                        {% endif %}
+                        <button type="button" class="export-toggle-btn" id="export-toggle-btn" aria-expanded="false" aria-controls="export-drawer">
+                            {{ site.ui.export_trigger | default: "Zitieren & Export" }} ▾
+                        </button>
+                    </div>
                 </div>
+
+                {% if site.tts_enabled %}
+                <!-- Collapsible Text-to-Speech Player & Settings Drawer -->
+                <div class="tts-drawer" id="tts-drawer" hidden>
+                    <div class="tts-controls-row">
+                        <div class="tts-transport">
+                            <button type="button" class="tool-btn" id="tts-prev-btn" title="Vorheriger Absatz">⏮</button>
+                            <button type="button" class="tool-btn" id="tts-play-pause-btn">▶ {{ site.ui.tts_play | default: "Abspielen" }}</button>
+                            <button type="button" class="tool-btn" id="tts-next-btn" title="Nächster Absatz">⏭</button>
+                            <button type="button" class="tool-btn" id="tts-stop-btn" title="{{ site.ui.tts_stop | default: 'Stopp' }}">■</button>
+                        </div>
+                        <div class="tts-status-group">
+                            <span class="tts-progress-text" id="tts-progress-text"></span>
+                            <button type="button" class="copy-mini-btn" id="tts-settings-toggle" aria-expanded="false" aria-controls="tts-settings-panel" title="Stimme & Tempo konfigurieren">⚙</button>
+                        </div>
+                    </div>
+
+                    <div class="tts-settings-panel" id="tts-settings-panel" hidden>
+                        <div class="tts-setting-item tts-voice-item">
+                            <label for="tts-voice-select">{{ site.ui.tts_voice | default: "Stimme" }}</label>
+                            <select id="tts-voice-select"></select>
+                        </div>
+                        <div class="tts-setting-item">
+                            <label for="tts-rate-range">{{ site.ui.tts_rate | default: "Tempo" }}: <span id="tts-rate-val">1.0</span>x</label>
+                            <input type="range" id="tts-rate-range" min="0.7" max="1.6" step="0.05" value="1.0">
+                        </div>
+                        <div class="tts-setting-item">
+                            <label for="tts-pitch-range">{{ site.ui.tts_pitch | default: "Stimmhöhe" }}: <span id="tts-pitch-val">1.0</span></label>
+                            <input type="range" id="tts-pitch-range" min="0.7" max="1.3" step="0.05" value="1.0">
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
 
                 <!-- Collapsible Citation & Export Drawer -->
                 <div class="export-drawer" id="export-drawer" hidden>
@@ -332,6 +371,10 @@
             searchUrl: "{{ '/search.json' | relative_url }}",
             siteTitle: "{{ site.title | escape }}",
             defaultAuthor: "{{ site.author | escape }}",
+            lang: "{{ site.lang | default: 'de' | escape }}",
+            ttsEnabled: {{ site.tts_enabled | default: false | jsonify }},
+            ttsPlayLabel: "{{ site.ui.tts_play | default: 'Abspielen' | escape }}",
+            ttsPauseLabel: "{{ site.ui.tts_pause | default: 'Pause' | escape }}",
             copyLabel: "{{ site.ui.copy_label | default: 'Kopieren' | escape }}",
             copiedLabel: "{{ site.ui.copied_label | default: 'Kopiert ✓' | escape }}"
         };
