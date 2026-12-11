@@ -1,7 +1,8 @@
 /**
  * xgitslate — Client-Side Engine
  * Handles zero-frontmatter metadata parsing (menu, author/autor, tags & datetime),
- * academic citation & BibTeX generation, TOC, live search, tag filtering, and keyboard shortcuts.
+ * browser-native Web Speech TTS with sentence chunking & persistent voice settings,
+ * academic citation & BibTeX generation, TOC, live search, tag filtering, and shortcuts.
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -11,6 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initCitationAndExport(meta);
     buildTableOfContents();
     calculateReadingTime();
+    initTextToSpeech();
     buildSequentialNavigation();
     initSearchAndTagFilter();
     initReadingProgress();
@@ -71,22 +73,18 @@ function parseTrailingMetadata() {
         return { title: articleTitle, author: effectiveAuthor, tags, timestamp };
     }
 
-    // Sync browser <title> with rendered H1 if present
     const firstH1 = mdBody.querySelector("h1");
     if (firstH1) {
         articleTitle = firstH1.textContent.trim();
         document.title = `${articleTitle} | ${siteTitle}`;
     }
 
-    // Remove trailing empty paragraphs if any exist
     while (mdBody.lastElementChild && mdBody.lastElementChild.tagName === "P" && mdBody.lastElementChild.textContent.trim() === "") {
         mdBody.lastElementChild.remove();
     }
 
     const paragraphs = Array.from(mdBody.querySelectorAll("p"));
     const dateRegex = /^\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?$/;
-
-    // Inspect up to the last 5 paragraphs at the bottom of the document
     const tailCandidates = paragraphs.slice(-5);
 
     tailCandidates.forEach((p) => {
@@ -102,7 +100,7 @@ function parseTrailingMetadata() {
                     .filter(Boolean);
                 tags = Array.from(new Set([...tags, ...parsed]));
             } else if (/^menu:/i.test(line)) {
-                // Handled server-side by Liquid for sidebar navigation; strip from article body
+                // Handled server-side by Liquid; strip from article body
             } else if (/^(author|autor):/i.test(line)) {
                 const parsedAuthor = line.replace(/^(author|autor):/i, "").trim();
                 if (parsedAuthor) effectiveAuthor = parsedAuthor;
@@ -120,7 +118,6 @@ function parseTrailingMetadata() {
         }
     });
 
-    // Render extracted metadata cleanly in bottom footer bar
     const bottomBar = document.getElementById("article-meta-bottom");
     const tagContainer = document.getElementById("article-tags");
     const authorTimeContainer = document.getElementById("article-author-timestamp");
@@ -179,7 +176,6 @@ function initCitationAndExport(meta) {
         window.print();
     });
 
-    // Build formatted citation & BibTeX string
     const siteTitle = window.XGITSLATE_CONFIG?.siteTitle || "";
     const pageUrl = window.location.href.split("#")[0];
     const todayIso = new Date().toISOString().slice(0, 10);
@@ -214,7 +210,6 @@ function initCitationAndExport(meta) {
         ].join("\n");
     }
 
-    // One-click clipboard copy handlers
     document.querySelectorAll(".copy-mini-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
             const targetId = btn.getAttribute("data-copy-target");
@@ -279,7 +274,271 @@ function calculateReadingTime() {
     target.textContent = `${minutes} min Lesezeit`;
 }
 
-/* --- 7. Build Prev/Next Links Directly from Sidebar Order --- */
+/* --- 7. Browser-Native Text-to-Speech (Web Speech API) --- */
+function initTextToSpeech() {
+    if (!window.XGITSLATE_CONFIG?.ttsEnabled) return;
+    if (!("speechSynthesis" in window)) return;
+
+    const toggleBtn = document.getElementById("tts-toggle-btn");
+    const drawer = document.getElementById("tts-drawer");
+    const playPauseBtn = document.getElementById("tts-play-pause-btn");
+    const stopBtn = document.getElementById("tts-stop-btn");
+    const prevBtn = document.getElementById("tts-prev-btn");
+    const nextBtn = document.getElementById("tts-next-btn");
+    const progressText = document.getElementById("tts-progress-text");
+    const settingsToggle = document.getElementById("tts-settings-toggle");
+    const settingsPanel = document.getElementById("tts-settings-panel");
+    const voiceSelect = document.getElementById("tts-voice-select");
+    const rateRange = document.getElementById("tts-rate-range");
+    const rateVal = document.getElementById("tts-rate-val");
+    const pitchRange = document.getElementById("tts-pitch-range");
+    const pitchVal = document.getElementById("tts-pitch-val");
+    const mdBody = document.getElementById("markdown-body");
+
+    if (!toggleBtn || !drawer || !mdBody) return;
+
+    const pageLang = (window.XGITSLATE_CONFIG?.lang || document.documentElement.lang || "de").toLowerCase();
+    const langPrefix = pageLang.split("-")[0];
+    const playLabel = `▶ ${window.XGITSLATE_CONFIG?.ttsPlayLabel || "Abspielen"}`;
+    const pauseLabel = `⏸ ${window.XGITSLATE_CONFIG?.ttsPauseLabel || "Pause"}`;
+
+    // Collect readable blocks (headings, paragraphs, list items, blockquotes)
+    const blocks = Array.from(mdBody.querySelectorAll("h1, h2, h3, h4, p, li, blockquote"))
+        .filter(el => !el.closest("pre") && !el.closest(".toc-box"))
+        .map(el => {
+            const clone = el.cloneNode(true);
+            clone.querySelectorAll(".heading-anchor").forEach(a => a.remove());
+            return {
+                element: el,
+                text: clone.textContent.replace(/\s+/g, " ").trim()
+            };
+        })
+        .filter(item => item.text.length > 0);
+
+    if (blocks.length === 0) return;
+
+    // Reveal TTS trigger button
+    toggleBtn.hidden = false;
+
+    // Persistent settings
+    let savedVoiceURI = localStorage.getItem("xgitslate-tts-voice") || "";
+    let rate = parseFloat(localStorage.getItem("xgitslate-tts-rate")) || 1.0;
+    let pitch = parseFloat(localStorage.getItem("xgitslate-tts-pitch")) || 1.0;
+
+    rateRange.value = rate;
+    rateVal.textContent = rate.toFixed(2).replace(/\.00$/, ".0");
+    pitchRange.value = pitch;
+    pitchVal.textContent = pitch.toFixed(2).replace(/\.00$/, ".0");
+
+    let availableVoices = [];
+
+    function populateVoices() {
+        const voices = window.speechSynthesis.getVoices();
+        if (!voices.length) return;
+
+        // Sort voices matching page language first
+        availableVoices = [...voices].sort((a, b) => {
+            const aMatch = a.lang.toLowerCase().startsWith(langPrefix) ? 0 : 1;
+            const bMatch = b.lang.toLowerCase().startsWith(langPrefix) ? 0 : 1;
+            if (aMatch !== bMatch) return aMatch - bMatch;
+            return a.name.localeCompare(b.name);
+        });
+
+        voiceSelect.innerHTML = "";
+        availableVoices.forEach((v) => {
+            const opt = document.createElement("option");
+            opt.value = v.voiceURI;
+            opt.textContent = `${v.name} (${v.lang})`;
+            voiceSelect.appendChild(opt);
+        });
+
+        if (savedVoiceURI && availableVoices.some(v => v.voiceURI === savedVoiceURI)) {
+            voiceSelect.value = savedVoiceURI;
+        } else {
+            const defaultMatch = availableVoices.find(v => v.lang.toLowerCase().startsWith(langPrefix));
+            if (defaultMatch) {
+                voiceSelect.value = defaultMatch.voiceURI;
+                savedVoiceURI = defaultMatch.voiceURI;
+            }
+        }
+    }
+
+    populateVoices();
+    window.speechSynthesis.onvoiceschanged = populateVoices;
+
+    // Split text into short sentences to prevent Chromium's ~15s speech cutoff
+    function splitIntoSentences(text) {
+        const rawParts = text.match(/[^.!?;:]+[.!?;:]+|[^.!?;:]+$/g) || [text];
+        const chunks = [];
+        rawParts.forEach((part) => {
+            const clean = part.trim();
+            if (!clean) return;
+            if (clean.length <= 180) {
+                chunks.push(clean);
+            } else {
+                const subParts = clean.match(/[^,]+,?|[^,]+$/g) || [clean];
+                subParts.forEach(s => {
+                    if (s.trim()) chunks.push(s.trim());
+                });
+            }
+        });
+        return chunks;
+    }
+
+    let currentBlockIndex = 0;
+    let sentenceQueue = [];
+    let isPlaying = false;
+    let isPaused = false;
+    let runToken = 0;
+
+    function updateProgressUI() {
+        progressText.textContent = `${currentBlockIndex + 1} / ${blocks.length}`;
+        blocks.forEach((b, idx) => {
+            b.element.classList.toggle("tts-active-block", (isPlaying || isPaused) && idx === currentBlockIndex);
+        });
+    }
+
+    function clearHighlight() {
+        blocks.forEach(b => b.element.classList.remove("tts-active-block"));
+        progressText.textContent = "";
+    }
+
+    function stopSpeech(resetIndex = true) {
+        runToken++;
+        window.speechSynthesis.cancel();
+        isPlaying = false;
+        isPaused = false;
+        sentenceQueue = [];
+        playPauseBtn.textContent = playLabel;
+        if (resetIndex) {
+            currentBlockIndex = 0;
+            clearHighlight();
+        }
+    }
+
+    function speakNextSentence(token) {
+        if (token !== runToken || !isPlaying) return;
+
+        if (sentenceQueue.length === 0) {
+            if (currentBlockIndex + 1 < blocks.length) {
+                currentBlockIndex++;
+                startBlock(currentBlockIndex, token);
+            } else {
+                stopSpeech(true);
+            }
+            return;
+        }
+
+        const sentence = sentenceQueue.shift();
+        const utterance = new SpeechSynthesisUtterance(sentence);
+        const selectedVoice = availableVoices.find(v => v.voiceURI === voiceSelect.value);
+
+        if (selectedVoice) {
+            utterance.voice = selectedVoice;
+            utterance.lang = selectedVoice.lang;
+        } else {
+            utterance.lang = pageLang;
+        }
+
+        utterance.rate = rate;
+        utterance.pitch = pitch;
+
+        utterance.onend = () => {
+            if (token === runToken && isPlaying) {
+                speakNextSentence(token);
+            }
+        };
+
+        utterance.onerror = (e) => {
+            if (e.error !== "interrupted" && e.error !== "canceled" && token === runToken && isPlaying) {
+                speakNextSentence(token);
+            }
+        };
+
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function startBlock(index, token = ++runToken) {
+        if (index < 0 || index >= blocks.length) return;
+        window.speechSynthesis.cancel();
+        currentBlockIndex = index;
+        isPlaying = true;
+        isPaused = false;
+        playPauseBtn.textContent = pauseLabel;
+        sentenceQueue = splitIntoSentences(blocks[index].text);
+        updateProgressUI();
+        blocks[index].element.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        speakNextSentence(token);
+    }
+
+    // UI Event Listeners
+    toggleBtn.addEventListener("click", () => {
+        const willOpen = drawer.hidden;
+        drawer.hidden = !willOpen;
+        toggleBtn.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen && !isPlaying && !isPaused) {
+            startBlock(currentBlockIndex);
+        }
+    });
+
+    playPauseBtn.addEventListener("click", () => {
+        if (isPlaying && !isPaused) {
+            window.speechSynthesis.pause();
+            isPaused = true;
+            isPlaying = false;
+            playPauseBtn.textContent = playLabel;
+        } else if (isPaused) {
+            window.speechSynthesis.resume();
+            isPaused = false;
+            isPlaying = true;
+            playPauseBtn.textContent = pauseLabel;
+        } else {
+            startBlock(currentBlockIndex);
+        }
+    });
+
+    stopBtn.addEventListener("click", () => stopSpeech(true));
+
+    prevBtn.addEventListener("click", () => {
+        const target = Math.max(0, currentBlockIndex - 1);
+        startBlock(target);
+    });
+
+    nextBtn.addEventListener("click", () => {
+        const target = Math.min(blocks.length - 1, currentBlockIndex + 1);
+        startBlock(target);
+    });
+
+    settingsToggle.addEventListener("click", () => {
+        const willOpen = settingsPanel.hidden;
+        settingsPanel.hidden = !willOpen;
+        settingsToggle.setAttribute("aria-expanded", String(willOpen));
+    });
+
+    voiceSelect.addEventListener("change", () => {
+        savedVoiceURI = voiceSelect.value;
+        localStorage.setItem("xgitslate-tts-voice", savedVoiceURI);
+        if (isPlaying || isPaused) startBlock(currentBlockIndex);
+    });
+
+    rateRange.addEventListener("input", () => {
+        rate = parseFloat(rateRange.value);
+        rateVal.textContent = rate.toFixed(2).replace(/\.00$/, ".0");
+        localStorage.setItem("xgitslate-tts-rate", rate);
+    });
+
+    pitchRange.addEventListener("input", () => {
+        pitch = parseFloat(pitchRange.value);
+        pitchVal.textContent = pitch.toFixed(2).replace(/\.00$/, ".0");
+        localStorage.setItem("xgitslate-tts-pitch", pitch);
+    });
+
+    window.addEventListener("beforeunload", () => {
+        window.speechSynthesis.cancel();
+    });
+}
+
+/* --- 8. Build Prev/Next Links Directly from Sidebar Order --- */
 function buildSequentialNavigation() {
     const navLinks = Array.from(document.querySelectorAll("#nav-tree .nav-link"));
     const activeIndex = navLinks.findIndex(link => link.classList.contains("active"));
@@ -303,7 +562,7 @@ function buildSequentialNavigation() {
     }
 }
 
-/* --- 8. Live Search & Tag Filtering --- */
+/* --- 9. Live Search & Tag Filtering --- */
 let searchIndex = [];
 
 async function initSearchAndTagFilter() {
@@ -392,7 +651,7 @@ function clearTagFilter() {
     document.querySelectorAll("#nav-tree .nav-item").forEach(item => item.classList.remove("filtered-out"));
 }
 
-/* --- 9. Reading Progress Bar --- */
+/* --- 10. Reading Progress Bar --- */
 function initReadingProgress() {
     const bar = document.getElementById("reading-progress");
     if (!bar) return;
@@ -405,11 +664,11 @@ function initReadingProgress() {
     }, { passive: true });
 }
 
-/* --- 10. Keyboard Shortcuts (/, Left, Right) --- */
+/* --- 11. Keyboard Shortcuts (/, Left, Right) --- */
 function initKeyboardShortcuts() {
     document.addEventListener("keydown", (e) => {
         const tag = document.activeElement.tagName.toLowerCase();
-        if (tag === "input" || tag === "textarea") {
+        if (tag === "input" || tag === "textarea" || tag === "select") {
             if (e.key === "Escape") document.activeElement.blur();
             return;
         }
