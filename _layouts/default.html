@@ -36,7 +36,7 @@
                     {% assign effective_date = trimmed | slice: 0, 10 %}
                 {% endif %}
             {% endif %}
-            {% if checked_meta >= 6 %}{% break %}{% endif %}
+            {% if checked_meta >= 7 %}{% break %}{% endif %}
         {% endif %}
     {% endfor %}
 
@@ -116,22 +116,136 @@
         <!-- Search Results Container -->
         <div id="search-results" class="search-results" hidden></div>
 
-        <!-- Directory-Based Navigation -->
+        <!-- Directory- & Order-Based Navigation -->
         <nav class="nav-tree" id="nav-tree">
-            {% assign valid_pages = site.html_pages | where_exp: "p", "p.url != '/404.html'" | sort: "path" %}
-            
+            {% assign valid_pages = site.html_pages | where_exp: "p", "p.url != '/404.html'" %}
+
+            {%- comment -%}
+                Build sortable entry strings: "<dir_key>|<padded_order>|<path>"
+                Root pages get dir_key "0000_root" so they sort cleanly.
+            {%- endcomment -%}
+            {% assign sort_entries = "" | split: "" %}
+            {% for p in valid_pages %}
+                {% assign parts = p.path | split: "/" %}
+                {% if parts.size == 1 %}
+                    {% assign dir_key = "0000_root" %}
+                    {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
+                    {% if raw_name == "index" %}
+                        {% assign order_num = 0 %}
+                    {% else %}
+                        {% assign order_num = 9999 %}
+                    {% endif %}
+                {% else %}
+                    {% assign dir_key = parts[0] %}
+                    {% assign order_num = 9999 %}
+                {% endif %}
+
+                {% assign tail_lines = p.content | newline_to_br | split: "<br />" %}
+                {% assign checked_non_empty = 0 %}
+                {% for line in tail_lines reversed %}
+                    {% assign trimmed = line | strip %}
+                    {% if trimmed != "" %}
+                        {% assign checked_non_empty = checked_non_empty | plus: 1 %}
+                        {% assign prefix_order = trimmed | slice: 0, 6 | downcase %}
+                        {% if prefix_order == "order:" %}
+                            {% assign raw_order = trimmed | slice: 6, 50 | strip %}
+                            {% assign order_num = raw_order | plus: 0 %}
+                            {% break %}
+                        {% endif %}
+                        {% if checked_non_empty >= 7 %}{% break %}{% endif %}
+                    {% endif %}
+                {% endfor %}
+
+                {% assign padded_order = order_num | plus: 1000000 | slice: 1, 6 %}
+                {% capture entry %}{{ dir_key }}|{{ padded_order }}|{{ p.path }}{% endcapture %}
+                {% assign sort_entries = sort_entries | push: entry %}
+            {% endfor %}
+
+            {% assign sorted_entries = sort_entries | sort %}
+
             <!-- Root Pages -->
             <ul class="nav-list root-list">
-                {% for p in valid_pages %}
-                    {% assign parts = p.path | split: "/" %}
-                    {% if parts.size == 1 %}
-                        {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
-                        {% if raw_name == "index" %}
-                            {% assign clean_label = "Overview" %}
-                        {% else %}
-                            {% assign clean_label = raw_name | replace: "-", " " | replace: "_", " " %}
+                {% for entry in sorted_entries %}
+                    {% assign entry_parts = entry | split: "|" %}
+                    {% if entry_parts[0] == "0000_root" %}
+                        {% assign target_path = entry_parts[2] %}
+                        {% assign p = valid_pages | where: "path", target_path | first %}
+                        {% if p %}
+                            {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
+                            {% if raw_name == "index" %}
+                                {% assign clean_label = "Overview" %}
+                            {% else %}
+                                {% assign clean_label = raw_name | replace: "-", " " | replace: "_", " " | capitalize %}
+                            {% endif %}
+
+                            {% assign menu_label = clean_label %}
+                            {% assign tail_lines = p.content | newline_to_br | split: "<br />" %}
+                            {% assign checked_non_empty = 0 %}
+                            {% for line in tail_lines reversed %}
+                                {% assign trimmed = line | strip %}
+                                {% if trimmed != "" %}
+                                    {% assign checked_non_empty = checked_non_empty | plus: 1 %}
+                                    {% assign prefix_menu = trimmed | slice: 0, 5 | downcase %}
+                                    {% if prefix_menu == "menu:" %}
+                                        {% assign menu_label = trimmed | slice: 5, 200 | strip %}
+                                        {% break %}
+                                    {% endif %}
+                                    {% if checked_non_empty >= 7 %}{% break %}{% endif %}
+                                {% endif %}
+                            {% endfor %}
+
+                            {% assign h1_title = p.title | default: clean_label %}
+                            {% if p.content contains "# " %}
+                                {% assign lines = p.content | newline_to_br | split: "<br />" %}
+                                {% for line in lines %}
+                                    {% assign trimmed = line | strip %}
+                                    {% assign prefix_h1 = trimmed | slice: 0, 2 %}
+                                    {% if prefix_h1 == "# " %}
+                                        {% assign h1_title = trimmed | remove_first: "# " | strip %}
+                                        {% break %}
+                                    {% endif %}
+                                {% endfor %}
+                            {% endif %}
+
+                            <li class="nav-item" data-url="{{ p.url | relative_url }}">
+                                <a href="{{ p.url | relative_url }}" 
+                                   class="nav-link {% if page.url == p.url %}active{% endif %}"
+                                   title="{{ h1_title | escape }}">
+                                    {{ menu_label }}
+                                </a>
+                            </li>
                         {% endif %}
-                        
+                    {% endif %}
+                {% endfor %}
+            </ul>
+
+            <!-- Subdirectory Sections -->
+            {% assign last_dir = "" %}
+            {% for entry in sorted_entries %}
+                {% assign entry_parts = entry | split: "|" %}
+                {% assign current_dir = entry_parts[0] %}
+                {% if current_dir != "0000_root" %}
+                    {% assign target_path = entry_parts[2] %}
+                    {% assign p = valid_pages | where: "path", target_path | first %}
+                    {% if p %}
+                        {% if current_dir != last_dir %}
+                            {% if last_dir != "" %}</ul></details>{% endif %}
+                            <details class="nav-section" open>
+                                <summary class="nav-section-title">{{ current_dir | replace: "-", " " | replace: "_", " " }}</summary>
+                                <ul class="nav-list">
+                            {% assign last_dir = current_dir %}
+                        {% endif %}
+
+                        {% assign raw_name = p.name | replace: ".md", "" %}
+                        {% assign name_parts = raw_name | split: "-" %}
+                        {% assign first_token = name_parts[0] | plus: 0 %}
+                        {% if first_token > 0 or name_parts[0] == "00" or name_parts[0] == "0" %}
+                            {% assign stripped_name = raw_name | remove_first: name_parts[0] | remove_first: "-" %}
+                        {% else %}
+                            {% assign stripped_name = raw_name %}
+                        {% endif %}
+                        {% assign clean_label = stripped_name | replace: "-", " " | replace: "_", " " | capitalize %}
+
                         {% assign menu_label = clean_label %}
                         {% assign tail_lines = p.content | newline_to_br | split: "<br />" %}
                         {% assign checked_non_empty = 0 %}
@@ -144,7 +258,7 @@
                                     {% assign menu_label = trimmed | slice: 5, 200 | strip %}
                                     {% break %}
                                 {% endif %}
-                                {% if checked_non_empty >= 6 %}{% break %}{% endif %}
+                                {% if checked_non_empty >= 7 %}{% break %}{% endif %}
                             {% endif %}
                         {% endfor %}
 
@@ -169,69 +283,6 @@
                             </a>
                         </li>
                     {% endif %}
-                {% endfor %}
-            </ul>
-
-            <!-- Subdirectory Sections -->
-            {% assign last_dir = "" %}
-            {% for p in valid_pages %}
-                {% assign parts = p.path | split: "/" %}
-                {% if parts.size > 1 %}
-                    {% assign current_dir = parts[0] %}
-                    {% if current_dir != last_dir %}
-                        {% if last_dir != "" %}</ul></details>{% endif %}
-                        <details class="nav-section" open>
-                            <summary class="nav-section-title">{{ current_dir | replace: "-", " " | replace: "_", " " }}</summary>
-                            <ul class="nav-list">
-                        {% assign last_dir = current_dir %}
-                    {% endif %}
-
-                    {% assign raw_name = p.name | replace: ".md", "" %}
-                    {% assign name_parts = raw_name | split: "-" %}
-                    {% assign first_token = name_parts[0] | plus: 0 %}
-                    {% if first_token > 0 or name_parts[0] == "00" or name_parts[0] == "0" %}
-                        {% assign stripped_name = raw_name | remove_first: name_parts[0] | remove_first: "-" %}
-                    {% else %}
-                        {% assign stripped_name = raw_name %}
-                    {% endif %}
-                    {% assign clean_label = stripped_name | replace: "-", " " | replace: "_", " " | capitalize %}
-
-                    {% assign menu_label = clean_label %}
-                    {% assign tail_lines = p.content | newline_to_br | split: "<br />" %}
-                    {% assign checked_non_empty = 0 %}
-                    {% for line in tail_lines reversed %}
-                        {% assign trimmed = line | strip %}
-                        {% if trimmed != "" %}
-                            {% assign checked_non_empty = checked_non_empty | plus: 1 %}
-                            {% assign prefix_menu = trimmed | slice: 0, 5 | downcase %}
-                            {% if prefix_menu == "menu:" %}
-                                {% assign menu_label = trimmed | slice: 5, 200 | strip %}
-                                {% break %}
-                            {% endif %}
-                            {% if checked_non_empty >= 6 %}{% break %}{% endif %}
-                        {% endif %}
-                    {% endfor %}
-
-                    {% assign h1_title = p.title | default: clean_label %}
-                    {% if p.content contains "# " %}
-                        {% assign lines = p.content | newline_to_br | split: "<br />" %}
-                        {% for line in lines %}
-                            {% assign trimmed = line | strip %}
-                            {% assign prefix_h1 = trimmed | slice: 0, 2 %}
-                            {% if prefix_h1 == "# " %}
-                                {% assign h1_title = trimmed | remove_first: "# " | strip %}
-                                {% break %}
-                            {% endif %}
-                        {% endfor %}
-                    {% endif %}
-
-                    <li class="nav-item" data-url="{{ p.url | relative_url }}">
-                        <a href="{{ p.url | relative_url }}" 
-                           class="nav-link {% if page.url == p.url %}active{% endif %}"
-                           title="{{ h1_title | escape }}">
-                            {{ menu_label }}
-                        </a>
-                    </li>
                 {% endif %}
             {% endfor %}
             {% if last_dir != "" %}</ul></details>{% endif %}
