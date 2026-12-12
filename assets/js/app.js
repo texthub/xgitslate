@@ -1,6 +1,6 @@
 /**
  * xgitslate — Client-Side Engine
- * Handles zero-frontmatter metadata parsing (menu, author/autor, tags & datetime),
+ * Handles zero-frontmatter metadata parsing (menu, order, author/autor, tags & datetime),
  * browser-native Web Speech TTS with sentence chunking & persistent voice settings,
  * academic citation & BibTeX generation, TOC, live search, tag filtering, and shortcuts.
  */
@@ -58,7 +58,7 @@ function initSidebarAndZenMode() {
     document.getElementById("zen-restore")?.addEventListener("click", toggleZen);
 }
 
-/* --- 3. Parse Trailing Menu, Author/Autor, Tags & Datetime --- */
+/* --- 3. Parse Trailing Menu, Order, Author/Autor, Tags & Datetime --- */
 function parseTrailingMetadata() {
     const mdBody = document.getElementById("markdown-body");
     const defaultAuthor = window.XGITSLATE_CONFIG?.defaultAuthor || "";
@@ -85,7 +85,7 @@ function parseTrailingMetadata() {
 
     const paragraphs = Array.from(mdBody.querySelectorAll("p"));
     const dateRegex = /^\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?$/;
-    const tailCandidates = paragraphs.slice(-5);
+    const tailCandidates = paragraphs.slice(-6);
 
     tailCandidates.forEach((p) => {
         const lines = p.innerText.split("\n").map(l => l.trim()).filter(Boolean);
@@ -100,6 +100,8 @@ function parseTrailingMetadata() {
                     .filter(Boolean);
                 tags = Array.from(new Set([...tags, ...parsed]));
             } else if (/^menu:/i.test(line)) {
+                // Handled server-side by Liquid; strip from article body
+            } else if (/^order:/i.test(line)) {
                 // Handled server-side by Liquid; strip from article body
             } else if (/^(author|autor):/i.test(line)) {
                 const parsedAuthor = line.replace(/^(author|autor):/i, "").trim();
@@ -302,7 +304,6 @@ function initTextToSpeech() {
     const playLabel = `▶ ${window.XGITSLATE_CONFIG?.ttsPlayLabel || "Abspielen"}`;
     const pauseLabel = `⏸ ${window.XGITSLATE_CONFIG?.ttsPauseLabel || "Pause"}`;
 
-    // Collect readable blocks (headings, paragraphs, list items, blockquotes)
     const blocks = Array.from(mdBody.querySelectorAll("h1, h2, h3, h4, p, li, blockquote"))
         .filter(el => !el.closest("pre") && !el.closest(".toc-box"))
         .map(el => {
@@ -317,10 +318,8 @@ function initTextToSpeech() {
 
     if (blocks.length === 0) return;
 
-    // Reveal TTS trigger button
     toggleBtn.hidden = false;
 
-    // Persistent settings
     let savedVoiceURI = localStorage.getItem("xgitslate-tts-voice") || "";
     let rate = parseFloat(localStorage.getItem("xgitslate-tts-rate")) || 1.0;
     let pitch = parseFloat(localStorage.getItem("xgitslate-tts-pitch")) || 1.0;
@@ -336,7 +335,6 @@ function initTextToSpeech() {
         const voices = window.speechSynthesis.getVoices();
         if (!voices.length) return;
 
-        // Sort voices matching page language first
         availableVoices = [...voices].sort((a, b) => {
             const aMatch = a.lang.toLowerCase().startsWith(langPrefix) ? 0 : 1;
             const bMatch = b.lang.toLowerCase().startsWith(langPrefix) ? 0 : 1;
@@ -366,7 +364,6 @@ function initTextToSpeech() {
     populateVoices();
     window.speechSynthesis.onvoiceschanged = populateVoices;
 
-    // Split text into short sentences to prevent Chromium's ~15s speech cutoff
     function splitIntoSentences(text) {
         const rawParts = text.match(/[^.!?;:]+[.!?;:]+|[^.!?;:]+$/g) || [text];
         const chunks = [];
@@ -471,7 +468,6 @@ function initTextToSpeech() {
         speakNextSentence(token);
     }
 
-    // UI Event Listeners
     toggleBtn.addEventListener("click", () => {
         const willOpen = drawer.hidden;
         drawer.hidden = !willOpen;
