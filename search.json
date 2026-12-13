@@ -5,7 +5,14 @@ layout: null
 {% assign sort_entries = "" | split: "" %}
 
 {% for p in site.html_pages %}
-  {% if p.url != "/404.html" and p.name != "search.json" %}
+  {% assign skip_page = false %}
+  {% if p.url == "/404.html" %}
+    {% assign skip_page = true %}
+  {% endif %}
+  {% if p.name == "search.json" %}
+    {% assign skip_page = true %}
+  {% endif %}
+  {% if skip_page == false %}
     {% assign parts = p.path | split: "/" %}
     {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
     {% assign order_num = 99 %}
@@ -33,8 +40,14 @@ layout: null
 
     {% assign name_tokens = raw_name | split: "-" %}
     {% assign first_token = name_tokens[0] | plus: 0 %}
-    {% if first_token > 0 or name_tokens[0] == "00" or name_tokens[0] == "0" %}
+    {% if first_token > 0 %}
       {% assign order_num = first_token %}
+    {% endif %}
+    {% if name_tokens[0] == "00" %}
+      {% assign order_num = 0 %}
+    {% endif %}
+    {% if name_tokens[0] == "0" %}
+      {% assign order_num = 0 %}
     {% endif %}
 
     {% assign tail_lines = p.content | newline_to_br | split: "<br />" %}
@@ -49,7 +62,9 @@ layout: null
           {% assign order_num = raw_order | plus: 0 %}
           {% break %}
         {% endif %}
-        {% if checked_non_empty >= 7 %}{% break %}{% endif %}
+        {% if checked_non_empty >= 7 %}
+          {% break %}
+        {% endif %}
       {% endif %}
     {% endfor %}
 
@@ -90,7 +105,9 @@ layout: null
           {% if prefix_tags == "tags:" %}
             {% assign tags_val = trimmed | slice: 5, 300 | strip | replace: "#", "" | downcase %}
           {% endif %}
-          {% if checked_tail >= 7 %}{% break %}{% endif %}
+          {% if checked_tail >= 7 %}
+            {% break %}
+          {% endif %}
         {% endif %}
       {% endfor %}
 
