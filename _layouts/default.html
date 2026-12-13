@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    {%- comment -%} Extract effective H1, Author/Autor, and Date for Scholar/Zotero meta tags {%- endcomment -%}
     {% assign effective_title = page.title | default: site.title %}
     {% assign effective_author = site.author %}
     {% assign effective_date = "" %}
@@ -28,23 +27,24 @@
             {% assign p6 = trimmed | slice: 0, 6 | downcase %}
             {% if p7 == "author:" %}
                 {% assign effective_author = trimmed | slice: 7, 200 | strip %}
-            {% elsif p6 == "autor:" %}
-                {% assign effective_author = trimmed | slice: 6, 200 | strip %}
-            {% else %}
-                {% assign fifth_char = trimmed | slice: 4, 1 %}
-                {% if fifth_char == "-" and trimmed.size >= 10 and trimmed.size <= 16 %}
-                    {% assign effective_date = trimmed | slice: 0, 10 %}
-                {% endif %}
             {% endif %}
-            {% if checked_meta >= 7 %}{% break %}{% endif %}
+            {% if p6 == "autor:" %}
+                {% assign effective_author = trimmed | slice: 6, 200 | strip %}
+            {% endif %}
+            {% assign fifth_char = trimmed | slice: 4, 1 %}
+            {% if fifth_char == "-" %}
+                {% assign effective_date = trimmed | slice: 0, 10 %}
+            {% endif %}
+            {% if checked_meta >= 7 %}
+                {% break %}
+            {% endif %}
         {% endif %}
     {% endfor %}
 
     <title>{{ effective_title }} | {{ site.title }}</title>
 
-    <!-- Academic / Zotero / Google Scholar Metadata -->
     <meta name="citation_title" content="{{ effective_title | escape }}">
-    {% if effective_author != "" and effective_author != nil %}
+    {% if effective_author != nil %}
         <meta name="citation_author" content="{{ effective_author | escape }}">
     {% endif %}
     {% if effective_date != "" %}
@@ -57,9 +57,15 @@
     {% assign custom_png = "" %}
     {% assign custom_ico = "" %}
     {% for sf in site.static_files %}
-        {% if sf.path == "/favicon.svg" %}{% assign custom_svg = sf %}{% endif %}
-        {% if sf.path == "/favicon.png" %}{% assign custom_png = sf %}{% endif %}
-        {% if sf.path == "/favicon.ico" %}{% assign custom_ico = sf %}{% endif %}
+        {% if sf.path == "/favicon.svg" %}
+            {% assign custom_svg = sf %}
+        {% endif %}
+        {% if sf.path == "/favicon.png" %}
+            {% assign custom_png = sf %}
+        {% endif %}
+        {% if sf.path == "/favicon.ico" %}
+            {% assign custom_ico = sf %}
+        {% endif %}
     {% endfor %}
     {% if custom_svg != "" %}
         <link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml">
@@ -74,10 +80,8 @@
 </head>
 <body>
 
-    <!-- Reading Progress Bar -->
     <div id="reading-progress" aria-hidden="true"></div>
 
-    <!-- Mobile Header -->
     <header class="mobile-header">
         <button class="icon-btn" id="menu-toggle" aria-label="Navigation öffnen">☰</button>
         <a href="{{ '/' | relative_url }}" class="mobile-brand">{{ site.title }}</a>
@@ -87,17 +91,14 @@
         </div>
     </header>
 
-    <!-- Mobile Backdrop -->
     <div class="nav-overlay" id="nav-overlay"></div>
 
-    <!-- Sidebar Navigation -->
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
             <a href="{{ '/' | relative_url }}" class="brand-title">{{ site.title }}</a>
             <button class="icon-btn desktop-only" id="zen-toggle" title="Fokus-Modus umschalten">◧</button>
         </div>
 
-        <!-- Typography & Theme Controls -->
         <div class="control-bar">
             <button class="tool-btn" id="theme-toggle" title="Hell/Dunkel wechseln">◐ Mode</button>
             <div class="font-controls">
@@ -106,26 +107,29 @@
             </div>
         </div>
 
-        <!-- Client-Side Search Input -->
         <div class="search-box">
             <input type="text" id="search-input" placeholder="{{ site.ui.search_placeholder }}" autocomplete="off">
             <button id="search-clear" class="search-clear" hidden>&times;</button>
         </div>
 
-        <!-- Active Tag Filter Indicator -->
         <div id="active-tag-banner" class="tag-banner" hidden>
             <span>Tag: <strong id="active-tag-name"></strong></span>
             <button id="clear-tag-btn" title="{{ site.ui.clear_filter }}">&times;</button>
         </div>
 
-        <!-- Search Results Container -->
         <div id="search-results" class="search-results" hidden></div>
 
-        <!-- Directory- & Order-Based Navigation -->
         <nav class="nav-tree" id="nav-tree">
             {% assign sort_entries = "" | split: "" %}
             {% for p in site.html_pages %}
-                {% if p.url != "/404.html" and p.name != "search.json" %}
+                {% assign skip_page = false %}
+                {% if p.url == "/404.html" %}
+                    {% assign skip_page = true %}
+                {% endif %}
+                {% if p.name == "search.json" %}
+                    {% assign skip_page = true %}
+                {% endif %}
+                {% if skip_page == false %}
                     {% assign parts = p.path | split: "/" %}
                     {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
                     {% assign order_num = 99 %}
@@ -153,8 +157,14 @@
 
                     {% assign name_tokens = raw_name | split: "-" %}
                     {% assign first_token = name_tokens[0] | plus: 0 %}
-                    {% if first_token > 0 or name_tokens[0] == "00" or name_tokens[0] == "0" %}
+                    {% if first_token > 0 %}
                         {% assign order_num = first_token %}
+                    {% endif %}
+                    {% if name_tokens[0] == "00" %}
+                        {% assign order_num = 0 %}
+                    {% endif %}
+                    {% if name_tokens[0] == "0" %}
+                        {% assign order_num = 0 %}
                     {% endif %}
 
                     {% assign tail_lines = p.content | newline_to_br | split: "<br />" %}
@@ -169,7 +179,9 @@
                                 {% assign order_num = raw_order | plus: 0 %}
                                 {% break %}
                             {% endif %}
-                            {% if checked_non_empty >= 7 %}{% break %}{% endif %}
+                            {% if checked_non_empty >= 7 %}
+                                {% break %}
+                            {% endif %}
                         {% endif %}
                     {% endfor %}
 
@@ -181,7 +193,6 @@
 
             {% assign sorted_entries = sort_entries | sort %}
 
-            <!-- Root Pages -->
             <ul class="nav-list root-list">
                 {% for entry in sorted_entries %}
                     {% assign entry_parts = entry | split: "|" %}
@@ -208,7 +219,9 @@
                                             {% assign menu_label = trimmed | slice: 5, 200 | strip %}
                                             {% break %}
                                         {% endif %}
-                                        {% if checked_non_empty >= 7 %}{% break %}{% endif %}
+                                        {% if checked_non_empty >= 7 %}
+                                            {% break %}
+                                        {% endif %}
                                     {% endif %}
                                 {% endfor %}
 
@@ -226,7 +239,7 @@
                                 {% endif %}
 
                                 <li class="nav-item" data-url="{{ p.url | relative_url }}">
-                                    <a href="{{ p.url | relative_url }}" 
+                                    <a href="{{ p.url | relative_url }}"
                                        class="nav-link {% if page.url == p.url %}active{% endif %}"
                                        title="{{ h1_title | escape }}">
                                         {{ menu_label }}
@@ -239,7 +252,6 @@
                 {% endfor %}
             </ul>
 
-            <!-- Subdirectory Sections -->
             {% assign last_dir = "" %}
             {% for entry in sorted_entries %}
                 {% assign entry_parts = entry | split: "|" %}
@@ -259,7 +271,18 @@
                             {% assign raw_name = p.name | replace: ".md", "" %}
                             {% assign name_parts = raw_name | split: "-" %}
                             {% assign first_token = name_parts[0] | plus: 0 %}
-                            {% if first_token > 0 or name_parts[0] == "00" or name_parts[0] == "0" %}
+                            {% assign has_num_prefix = false %}
+                            {% if first_token > 0 %}
+                                {% assign has_num_prefix = true %}
+                            {% endif %}
+                            {% if name_parts[0] == "00" %}
+                                {% assign has_num_prefix = true %}
+                            {% endif %}
+                            {% if name_parts[0] == "0" %}
+                                {% assign has_num_prefix = true %}
+                            {% endif %}
+
+                            {% if has_num_prefix %}
                                 {% assign stripped_name = raw_name | remove_first: name_parts[0] | remove_first: "-" %}
                             {% else %}
                                 {% assign stripped_name = raw_name %}
@@ -278,7 +301,9 @@
                                         {% assign menu_label = trimmed | slice: 5, 200 | strip %}
                                         {% break %}
                                     {% endif %}
-                                    {% if checked_non_empty >= 7 %}{% break %}{% endif %}
+                                    {% if checked_non_empty >= 7 %}
+                                        {% break %}
+                                    {% endif %}
                                 {% endif %}
                             {% endfor %}
 
@@ -296,7 +321,7 @@
                             {% endif %}
 
                             <li class="nav-item" data-url="{{ p.url | relative_url }}">
-                                <a href="{{ p.url | relative_url }}" 
+                                <a href="{{ p.url | relative_url }}"
                                    class="nav-link {% if page.url == p.url %}active{% endif %}"
                                    title="{{ h1_title | escape }}">
                                     {{ menu_label }}
@@ -311,14 +336,11 @@
         </nav>
     </aside>
 
-    <!-- Floating Zen Restore Button -->
     <button class="zen-restore-btn" id="zen-restore" title="Navigation einblenden">☰</button>
 
-    <!-- Main Content Area -->
     <main class="main-container">
         <div class="content-wrapper">
             <article class="article-body" id="article-content">
-                <!-- Top Meta Row + TTS Trigger + Collapsible Citation & Export Trigger -->
                 <div class="article-meta-top" id="article-meta-top">
                     <div class="meta-top-left">
                         <span id="reading-time"></span>
@@ -337,7 +359,6 @@
                 </div>
 
                 {% if site.tts_enabled %}
-                <!-- Collapsible Text-to-Speech Player & Settings Drawer -->
                 <div class="tts-drawer" id="tts-drawer" hidden>
                     <div class="tts-controls-row">
                         <div class="tts-transport">
@@ -369,15 +390,14 @@
                 </div>
                 {% endif %}
 
-                <!-- Collapsible Citation & Export Drawer -->
                 <div class="export-drawer" id="export-drawer" hidden>
                     <div class="export-actions-row">
                         <button type="button" class="tool-btn" id="btn-print-pdf">⎙ {{ site.ui.print_label | default: "Drucken / PDF speichern" }}</button>
                         {% if site.github.repository_nwo %}
                             {% assign branch_name = site.branch | default: "main" %}
-                            <a href="https://raw.githubusercontent.com/{{ site.github.repository_nwo }}/{{ branch_name }}/{{ page.path }}" 
-                               class="tool-btn export-link-btn" 
-                               target="_blank" 
+                            <a href="https://raw.githubusercontent.com/{{ site.github.repository_nwo }}/{{ branch_name }}/{{ page.path }}"
+                               class="tool-btn export-link-btn"
+                               target="_blank"
                                rel="noopener">
                                 ▤ {{ site.ui.raw_md_label | default: "Markdown-Quelle (.md)" }}
                             </a>
@@ -401,25 +421,21 @@
                     </div>
                 </div>
 
-                <!-- Collapsible Table of Contents -->
                 <details class="toc-box" id="toc-box" hidden>
                     <summary>{{ site.ui.toc_title }}</summary>
                     <ul id="toc-list"></ul>
                 </details>
 
-                <!-- Rendered Markdown Content -->
                 <div class="markdown-body" id="markdown-body">
                     {{ content }}
                 </div>
 
-                <!-- Parsed Tags, Author & Timestamp Footer -->
                 <div class="article-meta-bottom" id="article-meta-bottom" hidden>
                     <div class="tag-list" id="article-tags"></div>
                     <div class="author-timestamp" id="article-author-timestamp"></div>
                 </div>
             </article>
 
-            <!-- Sequential Prev / Next Navigation -->
             <nav class="page-nav" id="page-nav" aria-label="Seitennavigation">
                 <a href="#" class="nav-card prev" id="nav-prev" hidden>
                     <span class="nav-dir">← {{ site.ui.prev_label }}</span>
@@ -431,7 +447,6 @@
                 </a>
             </nav>
 
-            <!-- Site Footer -->
             <footer class="site-footer">
                 <span>{{ site.description }}</span>
                 <span>&copy; {{ site.time | date: "%Y" }} {{ site.author }}</span>
