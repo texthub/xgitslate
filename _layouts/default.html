@@ -121,14 +121,15 @@
             {% assign valid_pages = site.html_pages | where_exp: "p", "p.url != '/404.html'" %}
 
             {%- comment -%}
-                Build sortable entry strings: "<dir_key>|<padded_order>|<path>"
-                Root pages get dir_key "0000_root" so they sort cleanly.
+                Build sortable entry strings: "<dir_key>|<padded_order>|<real_dir>|<path>"
+                Root pages get dir_key "0000_0000_root" so they sort cleanly at top.
             {%- endcomment -%}
             {% assign sort_entries = "" | split: "" %}
             {% for p in valid_pages %}
                 {% assign parts = p.path | split: "/" %}
                 {% if parts.size == 1 %}
-                    {% assign dir_key = "0000_root" %}
+                    {% assign real_dir = "" %}
+                    {% assign dir_key = "0000_0000_root" %}
                     {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
                     {% if raw_name == "index" %}
                         {% assign order_num = 0 %}
@@ -136,7 +137,18 @@
                         {% assign order_num = 9999 %}
                     {% endif %}
                 {% else %}
-                    {% assign dir_key = parts[0] %}
+                    {% assign real_dir = parts[0] %}
+                    {% assign dir_rank = 9999 %}
+                    {% if site.data.dirs.order %}
+                        {% for d in site.data.dirs.order %}
+                            {% if d == real_dir %}
+                                {% assign dir_rank = forloop.index0 %}
+                                {% break %}
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+                    {% assign padded_dir_rank = dir_rank | plus: 10000 | slice: 1, 4 %}
+                    {% capture dir_key %}{{ padded_dir_rank }}_{{ real_dir }}{% endcapture %}
                     {% assign order_num = 9999 %}
                 {% endif %}
 
@@ -157,7 +169,7 @@
                 {% endfor %}
 
                 {% assign padded_order = order_num | plus: 1000000 | slice: 1, 6 %}
-                {% capture entry %}{{ dir_key }}|{{ padded_order }}|{{ p.path }}{% endcapture %}
+                {% capture entry %}{{ dir_key }}|{{ padded_order }}|{{ real_dir }}|{{ p.path }}{% endcapture %}
                 {% assign sort_entries = sort_entries | push: entry %}
             {% endfor %}
 
@@ -167,8 +179,8 @@
             <ul class="nav-list root-list">
                 {% for entry in sorted_entries %}
                     {% assign entry_parts = entry | split: "|" %}
-                    {% if entry_parts[0] == "0000_root" %}
-                        {% assign target_path = entry_parts[2] %}
+                    {% if entry_parts[0] == "0000_0000_root" %}
+                        {% assign target_path = entry_parts[3] %}
                         {% assign p = valid_pages | where: "path", target_path | first %}
                         {% if p %}
                             {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
@@ -223,9 +235,9 @@
             {% assign last_dir = "" %}
             {% for entry in sorted_entries %}
                 {% assign entry_parts = entry | split: "|" %}
-                {% assign current_dir = entry_parts[0] %}
-                {% if current_dir != "0000_root" %}
-                    {% assign target_path = entry_parts[2] %}
+                {% assign current_dir = entry_parts[2] %}
+                {% if current_dir != "" %}
+                    {% assign target_path = entry_parts[3] %}
                     {% assign p = valid_pages | where: "path", target_path | first %}
                     {% if p %}
                         {% if current_dir != last_dir %}
