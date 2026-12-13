@@ -44,7 +44,7 @@
     <title>{{ effective_title }} | {{ site.title }}</title>
 
     <meta name="citation_title" content="{{ effective_title | escape }}">
-    {% if effective_author != nil %}
+    {% if effective_author %}
         <meta name="citation_author" content="{{ effective_author | escape }}">
     {% endif %}
     {% if effective_date != "" %}
@@ -67,6 +67,12 @@
             {% assign custom_ico = sf %}
         {% endif %}
     {% endfor %}
+    {% assign fallback_title = site.title %}
+    {% if fallback_title == "" or fallback_title == nil %}
+        {% assign fallback_title = "x" %}
+    {% endif %}
+    {% assign initial_raw = fallback_title | slice: 0, 1 %}
+    {% assign initial = initial_raw | downcase %}
     {% if custom_svg != "" %}
         <link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml">
     {% elsif custom_png != "" %}
@@ -74,7 +80,6 @@
     {% elsif custom_ico != "" %}
         <link rel="icon" href="{{ '/favicon.ico' | relative_url }}" sizes="any">
     {% else %}
-        {% assign initial = site.title | default: "x" | slice: 0, 1 | downcase %}
         <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111827'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='18' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3E{{ initial }}%3C/text%3E%3C/svg%3E">
     {% endif %}
 </head>
@@ -454,13 +459,21 @@
         </div>
     </main>
 
+    {% assign tts_flag = false %}
+    {% if site.tts_enabled %}
+        {% assign tts_flag = true %}
+    {% endif %}
+    {% assign lang_val = site.lang %}
+    {% if lang_val == "" or lang_val == nil %}
+        {% assign lang_val = "de" %}
+    {% endif %}
     <script>
         window.XGITSLATE_CONFIG = {
             searchUrl: "{{ '/search.json' | relative_url }}",
             siteTitle: "{{ site.title | escape }}",
             defaultAuthor: "{{ site.author | escape }}",
-            lang: "{{ site.lang | default: 'de' | escape }}",
-            ttsEnabled: {{ site.tts_enabled | default: false | jsonify }},
+            lang: "{{ lang_val | escape }}",
+            ttsEnabled: {{ tts_flag }},
             ttsPlayLabel: "{{ site.ui.tts_play | default: 'Abspielen' | escape }}",
             ttsPauseLabel: "{{ site.ui.tts_pause | default: 'Pause' | escape }}",
             copyLabel: "{{ site.ui.copy_label | default: 'Kopieren' | escape }}",
