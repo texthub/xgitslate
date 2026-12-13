@@ -202,6 +202,7 @@
                 {% for entry in sorted_entries %}
                     {% assign entry_parts = entry | split: "|" %}
                     {% if entry_parts[0] == "0000_0000_root" %}
+                        {% assign item_order = entry_parts[1] %}
                         {% assign target_path = entry_parts[3] %}
                         {% for p in site.html_pages %}
                             {% if p.path == target_path %}
@@ -243,9 +244,11 @@
                                     {% endfor %}
                                 {% endif %}
 
-                                <li class="nav-item" data-url="{{ p.url | relative_url }}">
+                                <li class="nav-item" data-url="{{ p.url | relative_url }}" data-order="{{ item_order }}">
                                     <a href="{{ p.url | relative_url }}"
                                        class="nav-link {% if page.url == p.url %}active{% endif %}"
+                                       data-order="{{ item_order }}"
+                                       data-dir=""
                                        title="{{ h1_title | escape }}">
                                         {{ menu_label }}
                                     </a>
@@ -260,6 +263,7 @@
             {% assign last_dir = "" %}
             {% for entry in sorted_entries %}
                 {% assign entry_parts = entry | split: "|" %}
+                {% assign item_order = entry_parts[1] %}
                 {% assign current_dir = entry_parts[2] %}
                 {% if current_dir != "" %}
                     {% assign target_path = entry_parts[3] %}
@@ -325,9 +329,11 @@
                                 {% endfor %}
                             {% endif %}
 
-                            <li class="nav-item" data-url="{{ p.url | relative_url }}">
+                            <li class="nav-item" data-url="{{ p.url | relative_url }}" data-order="{{ item_order }}">
                                 <a href="{{ p.url | relative_url }}"
                                    class="nav-link {% if page.url == p.url %}active{% endif %}"
+                                   data-order="{{ item_order }}"
+                                   data-dir="{{ current_dir | escape }}"
                                    title="{{ h1_title | escape }}">
                                     {{ menu_label }}
                                 </a>
