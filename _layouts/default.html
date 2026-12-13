@@ -127,18 +127,18 @@
             {% assign sort_entries = "" | split: "" %}
             {% for p in valid_pages %}
                 {% assign parts = p.path | split: "/" %}
+                {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
+                {% assign order_num = 99 %}
+
                 {% if parts.size == 1 %}
                     {% assign real_dir = "" %}
                     {% assign dir_key = "0000_0000_root" %}
-                    {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
                     {% if raw_name == "index" %}
                         {% assign order_num = 0 %}
-                    {% else %}
-                        {% assign order_num = 9999 %}
                     {% endif %}
                 {% else %}
                     {% assign real_dir = parts[0] %}
-                    {% assign dir_rank = 9999 %}
+                    {% assign dir_rank = 99 %}
                     {% if site.data.dirs.order %}
                         {% for d in site.data.dirs.order %}
                             {% if d == real_dir %}
@@ -147,9 +147,14 @@
                             {% endif %}
                         {% endfor %}
                     {% endif %}
-                    {% assign padded_dir_rank = dir_rank | plus: 10000 | slice: 1, 4 %}
+                    {% assign padded_dir_rank = dir_rank | plus: 100 | slice: 1, 2 %}
                     {% capture dir_key %}{{ padded_dir_rank }}_{{ real_dir }}{% endcapture %}
-                    {% assign order_num = 9999 %}
+                {% endif %}
+
+                {% assign name_tokens = raw_name | split: "-" %}
+                {% assign first_token = name_tokens[0] | plus: 0 %}
+                {% if first_token > 0 or name_tokens[0] == "00" or name_tokens[0] == "0" %}
+                    {% assign order_num = first_token %}
                 {% endif %}
 
                 {% assign tail_lines = p.content | newline_to_br | split: "<br />" %}
@@ -168,7 +173,7 @@
                     {% endif %}
                 {% endfor %}
 
-                {% assign padded_order = order_num | plus: 1000000 | slice: 1, 6 %}
+                {% assign padded_order = order_num | plus: 100 | slice: 1, 2 %}
                 {% capture entry %}{{ dir_key }}|{{ padded_order }}|{{ real_dir }}|{{ p.path }}{% endcapture %}
                 {% assign sort_entries = sort_entries | push: entry %}
             {% endfor %}
