@@ -2,40 +2,102 @@
 layout: null
 ---
 [
-  {% assign valid_pages = site.html_pages | where_exp: "p", "p.url != '/404.html'" | sort: "path" %}
-  {% for p in valid_pages %}
-    {% assign h1_title = p.title | default: p.name | replace: ".md", "" %}
-    {% assign lines = p.content | newline_to_br | split: "<br />" %}
-    {% for line in lines %}
-      {% assign trimmed = line | strip %}
-      {% assign prefix_h1 = trimmed | slice: 0, 2 %}
-      {% if prefix_h1 == "# " %}
-        {% assign h1_title = trimmed | remove_first: "# " | strip %}
-        {% break %}
-      {% endif %}
-    {% endfor %}
+{% assign valid_pages = site.html_pages | where_exp: "p", "p.url != '/404.html' and p.name != 'search.json'" %}
+{% assign sort_entries = "" | split: "" %}
 
-    {% assign extracted_tags = "" %}
-    {% assign checked_non_empty = 0 %}
-    {% for line in lines reversed %}
-      {% assign trimmed = line | strip %}
-      {% if trimmed != "" %}
-        {% assign checked_non_empty = checked_non_empty | plus: 1 %}
-        {% assign prefix_tags = trimmed | slice: 0, 5 | downcase %}
-        {% if prefix_tags == "tags:" %}
-          {% assign extracted_tags = trimmed | slice: 5, 500 | downcase | replace: "#", "" | strip %}
-          {% break %}
+{% for p in valid_pages %}
+    {% assign parts = p.path | split: "/" %}
+    {% if parts.size == 1 %}
+        {% assign real_dir = "" %}
+        {% assign dir_key = "0000_0000_root" %}
+        {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
+        {% if raw_name == "index" %}
+            {% assign order_num = 0 %}
+        {% else %}
+            {% assign order_num = 9999 %}
         {% endif %}
-        {% if checked_non_empty >= 5 %}{% break %}{% endif %}
-      {% endif %}
+    {% else %}
+        {% assign real_dir = parts[0] %}
+        {% assign dir_rank = 9999 %}
+        {% if site.data.dirs.order %}
+            {% for d in site.data.dirs.order %}
+                {% if d == real_dir %}
+                    {% assign dir_rank = forloop.index0 %}
+                    {% break %}
+                {% endif %}
+            {% endfor %}
+        {% endif %}
+        {% assign padded_dir_rank = dir_rank | plus: 10000 | slice: 1, 4 %}
+        {% capture dir_key %}{{ padded_dir_rank }}_{{ real_dir }}{% endcapture %}
+        {% assign order_num = 9999 %}
+    {% endif %}
+
+    {% assign tail_lines = p.content | newline_to_br | split: "<br />" %}
+    {% assign checked_non_empty = 0 %}
+    {% for line in tail_lines reversed %}
+        {% assign trimmed = line | strip %}
+        {% if trimmed != "" %}
+            {% assign checked_non_empty = checked_non_empty | plus: 1 %}
+            {% assign prefix_order = trimmed | slice: 0, 6 | downcase %}
+            {% if prefix_order == "order:" %}
+                {% assign raw_order = trimmed | slice: 6, 50 | strip %}
+                {% assign order_num = raw_order | plus: 0 %}
+                {% break %}
+            {% endif %}
+            {% if checked_non_empty >= 7 %}{% break %}{% endif %}
+        {% endif %}
     {% endfor %}
 
-    {
-      "title": {{ h1_title | jsonify }},
-      "url": {{ p.url | relative_url | jsonify }},
-      "path": {{ p.path | jsonify }},
-      "tags": {{ extracted_tags | jsonify }},
-      "content": {{ p.content | strip_html | normalize_whitespace | jsonify }}
-    }{% unless forloop.last %},{% endunless %}
-  {% endfor %}
+    {% assign padded_order = order_num | plus: 1000000 | slice: 1, 6 %}
+    {% capture entry %}{{ dir_key }}|{{ padded_order }}|{{ real_dir }}|{{ p.path }}{% endcapture %}
+    {% assign sort_entries = sort_entries | push: entry %}
+{% endfor %}
+
+{% assign sorted_entries = sort_entries | sort %}
+{% assign emitted_count = 0 %}
+
+{% for entry in sorted_entries %}
+    {% assign entry_parts = entry | split: "|" %}
+    {% assign target_path = entry_parts[3] %}
+    {% assign p = valid_pages | where: "path", target_path | first %}
+    {% if p %}
+        {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
+        {% assign title_val = p.title | default: raw_name %}
+        {% assign tags_val = "" %}
+        {% assign lines = p.content | newline_to_br | split: "<br />" %}
+
+        {% for line in lines %}
+            {% assign trimmed = line | strip %}
+            {% assign prefix_h1 = trimmed | slice: 0, 2 %}
+            {% if prefix_h1 == "# " %}
+                {% assign title_val = trimmed | remove_first: "# " | strip %}
+                {% break %}
+            {% endif %}
+        {% endfor %}
+
+        {% assign checked_tail = 0 %}
+        {% for line in lines reversed %}
+            {% assign trimmed = line | strip %}
+            {% if trimmed != "" %}
+                {% assign checked_tail = checked_tail | plus: 1 %}
+                {% assign prefix_tags = trimmed | slice: 0, 5 | downcase %}
+                {% if prefix_tags == "tags:" %}
+                    {% assign tags_val = trimmed | slice: 5, 300 | strip | replace: "#", "" | downcase %}
+                {% endif %}
+                {% if checked_tail >= 7 %}{% break %}{% endif %}
+            {% endif %}
+        {% endfor %}
+
+        {% assign plain_text = p.content | strip_html | replace: "\n", " " | replace: "\r", " " | strip_newlines | squeeze: " " | strip %}
+        {% if emitted_count > 0 %},{% endif %}
+        {
+          "title": {{ title_val | jsonify }},
+          "url": {{ p.url | relative_url | jsonify }},
+          "path": {{ p.path | jsonify }},
+          "tags": {{ tags_val | jsonify }},
+          "content": {{ plain_text | jsonify }}
+        }
+        {% assign emitted_count = emitted_count | plus: 1 %}
+    {% endif %}
+{% endfor %}
 ]
