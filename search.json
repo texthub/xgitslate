@@ -15,7 +15,7 @@ layout: null
   {% if skip_page == false %}
     {% assign parts = p.path | split: "/" %}
     {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
-    {% assign order_num = 99 %}
+    {% assign order_num = 999 %}
 
     {% if parts.size == 1 %}
       {% assign real_dir = "" %}
@@ -25,7 +25,7 @@ layout: null
       {% endif %}
     {% else %}
       {% assign real_dir = parts[0] %}
-      {% assign dir_rank = 99 %}
+      {% assign dir_rank = 999 %}
       {% if site.data.dirs.order %}
         {% for d in site.data.dirs.order %}
           {% if d == real_dir %}
@@ -34,7 +34,7 @@ layout: null
           {% endif %}
         {% endfor %}
       {% endif %}
-      {% assign padded_dir_rank = dir_rank | plus: 100 | slice: 1, 2 %}
+      {% assign padded_dir_rank = dir_rank | plus: 10000 | slice: 1, 4 %}
       {% capture dir_key %}{{ padded_dir_rank }}_{{ real_dir }}{% endcapture %}
     {% endif %}
 
@@ -43,10 +43,7 @@ layout: null
     {% if first_token > 0 %}
       {% assign order_num = first_token %}
     {% endif %}
-    {% if name_tokens[0] == "00" %}
-      {% assign order_num = 0 %}
-    {% endif %}
-    {% if name_tokens[0] == "0" %}
+    {% if name_tokens[0] == "00" or name_tokens[0] == "0" %}
       {% assign order_num = 0 %}
     {% endif %}
 
@@ -68,7 +65,7 @@ layout: null
       {% endif %}
     {% endfor %}
 
-    {% assign padded_order = order_num | plus: 100 | slice: 1, 2 %}
+    {% assign padded_order = order_num | plus: 10000 | slice: 1, 4 %}
     {% capture entry %}{{ dir_key }}|{{ padded_order }}|{{ real_dir }}|{{ p.path }}{% endcapture %}
     {% assign sort_entries = sort_entries | push: entry %}
   {% endif %}
@@ -103,7 +100,7 @@ layout: null
           {% assign checked_tail = checked_tail | plus: 1 %}
           {% assign prefix_tags = trimmed | slice: 0, 5 | downcase %}
           {% if prefix_tags == "tags:" %}
-            {% assign tags_val = trimmed | slice: 5, 300 | strip | replace: "#", "" | downcase %}
+            {% assign tags_val = trimmed | slice: 5, 300 | replace: "#", "" | replace: ",", " " | normalize_whitespace | downcase %}
           {% endif %}
           {% if checked_tail >= 7 %}
             {% break %}
@@ -111,7 +108,7 @@ layout: null
         {% endif %}
       {% endfor %}
 
-      {% assign plain_text = p.content | strip_html | replace: "\n", " " | replace: "\r", " " | strip_newlines | squeeze: " " | strip %}
+      {% assign plain_text = p.content | strip_html | normalize_whitespace %}
       {% if emitted_count > 0 %},{% endif %}
       {
         "title": {{ title_val | jsonify }},
