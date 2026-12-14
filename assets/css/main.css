@@ -285,6 +285,7 @@ body.nav-open .nav-overlay {
     color: var(--text-primary);
     border-bottom: 1px solid var(--border-color);
     font-size: 0.88rem;
+    overflow-wrap: break-word;
 }
 
 .search-result-item:last-child {
@@ -350,6 +351,7 @@ body.nav-open .nav-overlay {
     cursor: pointer;
     padding: 0.45rem 0.4rem;
     user-select: none;
+    overflow-wrap: break-word;
 }
 
 .nav-section-title:hover {
@@ -358,16 +360,17 @@ body.nav-open .nav-overlay {
 
 .nav-link {
     display: block;
-    padding: 0.55rem 0.65rem;
+    padding: 0.5rem 0.65rem;
     margin: 2px 0;
     font-size: 0.92rem;
+    line-height: 1.38;
     color: var(--text-secondary);
     text-decoration: none;
     border-radius: 4px;
     border-left: 2px solid transparent;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: break-word;
+    hyphens: auto;
 }
 
 .nav-link:hover {
@@ -867,6 +870,7 @@ body.nav-open .nav-overlay {
 .nav-card-title {
     font-weight: 600;
     font-size: 0.92rem;
+    overflow-wrap: break-word;
 }
 
 /* --- Footer --- */
@@ -991,7 +995,7 @@ body.nav-open .nav-overlay {
     }
 
     .nav-link {
-        padding: 0.4rem 0.65rem;
+        padding: 0.38rem 0.65rem;
         font-size: 0.88rem;
     }
 
