@@ -2,7 +2,22 @@
 <html lang="{{ site.lang | default: 'de' }}" data-theme="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem("xgitslate-theme");
+                if (t === "dark" || t === "light") {
+                    document.documentElement.setAttribute("data-theme", t);
+                }
+                var f = parseFloat(localStorage.getItem("xgitslate-font"));
+                if (!isNaN(f) && f >= 0.75 && f <= 1.45) {
+                    document.documentElement.style.setProperty("--font-multiplier", f);
+                }
+            } catch (e) {}
+        })();
+    </script>
 
     {% assign effective_title = page.title | default: site.title %}
     {% assign effective_author = site.author %}
@@ -31,9 +46,13 @@
             {% if p6 == "autor:" %}
                 {% assign effective_author = trimmed | slice: 6, 200 | strip %}
             {% endif %}
-            {% assign fifth_char = trimmed | slice: 4, 1 %}
-            {% if fifth_char == "-" %}
-                {% assign effective_date = trimmed | slice: 0, 10 %}
+            {% if trimmed.size >= 10 %}
+                {% assign c4 = trimmed | slice: 4, 1 %}
+                {% assign c7 = trimmed | slice: 7, 1 %}
+                {% assign yr = trimmed | slice: 0, 4 | plus: 0 %}
+                {% if c4 == "-" and c7 == "-" and yr >= 1900 and yr <= 2999 %}
+                    {% assign effective_date = trimmed | slice: 0, 10 %}
+                {% endif %}
             {% endif %}
             {% if checked_meta >= 7 %}
                 {% break %}
@@ -88,38 +107,40 @@
     <div id="reading-progress" aria-hidden="true"></div>
 
     <header class="mobile-header">
-        <button class="icon-btn" id="menu-toggle" aria-label="Navigation öffnen">☰</button>
+        <button type="button" class="icon-btn" id="menu-toggle" aria-label="Navigation öffnen" aria-expanded="false" aria-controls="sidebar">☰</button>
         <a href="{{ '/' | relative_url }}" class="mobile-brand">{{ site.title }}</a>
         <div class="header-tools">
-            <button class="icon-btn" id="mobile-font-inc" title="Schrift vergrößern">A+</button>
-            <button class="icon-btn" id="mobile-theme-toggle" title="Theme wechseln">◐</button>
+            <button type="button" class="icon-btn" id="mobile-font-dec" aria-label="Schrift verkleinern" title="Schrift verkleinern">A-</button>
+            <button type="button" class="icon-btn" id="mobile-font-inc" aria-label="Schrift vergrößern" title="Schrift vergrößern">A+</button>
+            <button type="button" class="icon-btn" id="mobile-theme-toggle" aria-label="Theme wechseln" title="Theme wechseln">◐</button>
         </div>
     </header>
 
     <div class="nav-overlay" id="nav-overlay"></div>
 
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation">
         <div class="sidebar-header">
             <a href="{{ '/' | relative_url }}" class="brand-title">{{ site.title }}</a>
-            <button class="icon-btn desktop-only" id="zen-toggle" title="Fokus-Modus umschalten">◧</button>
+            <button type="button" class="icon-btn desktop-only" id="zen-toggle" title="Fokus-Modus umschalten" aria-label="Fokus-Modus umschalten">◧</button>
+            <button type="button" class="icon-btn mobile-close-btn" id="menu-close" title="Navigation schließen" aria-label="Navigation schließen">✕</button>
         </div>
 
         <div class="control-bar">
-            <button class="tool-btn" id="theme-toggle" title="Hell/Dunkel wechseln">◐ Mode</button>
+            <button type="button" class="tool-btn" id="theme-toggle" title="Hell/Dunkel wechseln">◐ Mode</button>
             <div class="font-controls">
-                <button class="tool-btn" id="font-dec" title="Schrift verkleinern">A-</button>
-                <button class="tool-btn" id="font-inc" title="Schrift vergrößern">A+</button>
+                <button type="button" class="tool-btn" id="font-dec" title="Schrift verkleinern">A-</button>
+                <button type="button" class="tool-btn" id="font-inc" title="Schrift vergrößern">A+</button>
             </div>
         </div>
 
         <div class="search-box">
-            <input type="text" id="search-input" placeholder="{{ site.ui.search_placeholder }}" autocomplete="off">
-            <button id="search-clear" class="search-clear" hidden>&times;</button>
+            <input type="text" id="search-input" placeholder="{{ site.ui.search_placeholder }}" aria-label="{{ site.ui.search_placeholder | default: 'Suche' }}" autocomplete="off">
+            <button type="button" id="search-clear" class="search-clear" aria-label="Suche leeren" hidden>&times;</button>
         </div>
 
         <div id="active-tag-banner" class="tag-banner" hidden>
             <span>Tag: <strong id="active-tag-name"></strong></span>
-            <button id="clear-tag-btn" title="{{ site.ui.clear_filter }}">&times;</button>
+            <button type="button" id="clear-tag-btn" title="{{ site.ui.clear_filter }}" aria-label="{{ site.ui.clear_filter | default: 'Filter zurücksetzen' }}">&times;</button>
         </div>
 
         <div id="search-results" class="search-results" hidden></div>
@@ -137,7 +158,7 @@
                 {% if skip_page == false %}
                     {% assign parts = p.path | split: "/" %}
                     {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
-                    {% assign order_num = 99 %}
+                    {% assign order_num = 999 %}
 
                     {% if parts.size == 1 %}
                         {% assign real_dir = "" %}
@@ -147,7 +168,7 @@
                         {% endif %}
                     {% else %}
                         {% assign real_dir = parts[0] %}
-                        {% assign dir_rank = 99 %}
+                        {% assign dir_rank = 999 %}
                         {% if site.data.dirs.order %}
                             {% for d in site.data.dirs.order %}
                                 {% if d == real_dir %}
@@ -156,7 +177,7 @@
                                 {% endif %}
                             {% endfor %}
                         {% endif %}
-                        {% assign padded_dir_rank = dir_rank | plus: 100 | slice: 1, 2 %}
+                        {% assign padded_dir_rank = dir_rank | plus: 10000 | slice: 1, 4 %}
                         {% capture dir_key %}{{ padded_dir_rank }}_{{ real_dir }}{% endcapture %}
                     {% endif %}
 
@@ -165,10 +186,7 @@
                     {% if first_token > 0 %}
                         {% assign order_num = first_token %}
                     {% endif %}
-                    {% if name_tokens[0] == "00" %}
-                        {% assign order_num = 0 %}
-                    {% endif %}
-                    {% if name_tokens[0] == "0" %}
+                    {% if name_tokens[0] == "00" or name_tokens[0] == "0" %}
                         {% assign order_num = 0 %}
                     {% endif %}
 
@@ -190,7 +208,7 @@
                         {% endif %}
                     {% endfor %}
 
-                    {% assign padded_order = order_num | plus: 100 | slice: 1, 2 %}
+                    {% assign padded_order = order_num | plus: 10000 | slice: 1, 4 %}
                     {% capture entry %}{{ dir_key }}|{{ padded_order }}|{{ real_dir }}|{{ p.path }}{% endcapture %}
                     {% assign sort_entries = sort_entries | push: entry %}
                 {% endif %}
@@ -210,7 +228,18 @@
                                 {% if raw_name == "index" %}
                                     {% assign clean_label = "Overview" %}
                                 {% else %}
-                                    {% assign clean_label = raw_name | replace: "-", " " | replace: "_", " " | capitalize %}
+                                    {% assign name_parts = raw_name | split: "-" %}
+                                    {% assign first_token = name_parts[0] | plus: 0 %}
+                                    {% assign has_num_prefix = false %}
+                                    {% if first_token > 0 or name_parts[0] == "00" or name_parts[0] == "0" %}
+                                        {% assign has_num_prefix = true %}
+                                    {% endif %}
+                                    {% if has_num_prefix %}
+                                        {% assign stripped_name = raw_name | remove_first: name_parts[0] | remove_first: "-" %}
+                                    {% else %}
+                                        {% assign stripped_name = raw_name %}
+                                    {% endif %}
+                                    {% assign clean_label = stripped_name | replace: "-", " " | replace: "_", " " | capitalize %}
                                 {% endif %}
 
                                 {% assign menu_label = clean_label %}
@@ -277,17 +306,11 @@
                                 {% assign last_dir = current_dir %}
                             {% endif %}
 
-                            {% assign raw_name = p.name | replace: ".md", "" %}
+                            {% assign raw_name = p.name | replace: ".md", "" | replace: ".html", "" %}
                             {% assign name_parts = raw_name | split: "-" %}
                             {% assign first_token = name_parts[0] | plus: 0 %}
                             {% assign has_num_prefix = false %}
-                            {% if first_token > 0 %}
-                                {% assign has_num_prefix = true %}
-                            {% endif %}
-                            {% if name_parts[0] == "00" %}
-                                {% assign has_num_prefix = true %}
-                            {% endif %}
-                            {% if name_parts[0] == "0" %}
+                            {% if first_token > 0 or name_parts[0] == "00" or name_parts[0] == "0" %}
                                 {% assign has_num_prefix = true %}
                             {% endif %}
 
@@ -347,7 +370,7 @@
         </nav>
     </aside>
 
-    <button class="zen-restore-btn" id="zen-restore" title="Navigation einblenden">☰</button>
+    <button type="button" class="zen-restore-btn" id="zen-restore" title="Navigation einblenden" aria-label="Navigation einblenden">☰</button>
 
     <main class="main-container">
         <div class="content-wrapper">
@@ -373,14 +396,14 @@
                 <div class="tts-drawer" id="tts-drawer" hidden>
                     <div class="tts-controls-row">
                         <div class="tts-transport">
-                            <button type="button" class="tool-btn" id="tts-prev-btn" title="Vorheriger Absatz">⏮</button>
+                            <button type="button" class="tool-btn" id="tts-prev-btn" title="Vorheriger Absatz" aria-label="Vorheriger Absatz">⏮</button>
                             <button type="button" class="tool-btn" id="tts-play-pause-btn">▶ {{ site.ui.tts_play | default: "Abspielen" }}</button>
-                            <button type="button" class="tool-btn" id="tts-next-btn" title="Nächster Absatz">⏭</button>
-                            <button type="button" class="tool-btn" id="tts-stop-btn" title="{{ site.ui.tts_stop | default: 'Stopp' }}">■</button>
+                            <button type="button" class="tool-btn" id="tts-next-btn" title="Nächster Absatz" aria-label="Nächster Absatz">⏭</button>
+                            <button type="button" class="tool-btn" id="tts-stop-btn" title="{{ site.ui.tts_stop | default: 'Stopp' }}" aria-label="{{ site.ui.tts_stop | default: 'Stopp' }}">■</button>
                         </div>
                         <div class="tts-status-group">
                             <span class="tts-progress-text" id="tts-progress-text"></span>
-                            <button type="button" class="copy-mini-btn" id="tts-settings-toggle" aria-expanded="false" aria-controls="tts-settings-panel" title="Stimme & Tempo konfigurieren">⚙</button>
+                            <button type="button" class="copy-mini-btn" id="tts-settings-toggle" aria-expanded="false" aria-controls="tts-settings-panel" title="Stimme & Tempo konfigurieren" aria-label="Stimme & Tempo konfigurieren">⚙</button>
                         </div>
                     </div>
 
