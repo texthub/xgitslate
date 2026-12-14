@@ -99,7 +99,6 @@ function initSidebarAndZenMode() {
 
     overlay?.addEventListener("click", closeMobileNav);
 
-    // Close mobile drawer when clicking a navigation link or search result
     document.getElementById("nav-tree")?.addEventListener("click", (e) => {
         if (e.target.closest("a.nav-link")) {
             closeMobileNav();
@@ -112,12 +111,10 @@ function initSidebarAndZenMode() {
         }
     });
 
-    // Reset mobile drawer state when crossing into desktop breakpoint
     const desktopMq = window.matchMedia("(min-width: 64rem)");
-    const handleMqChange = (e) => {
+    desktopMq.addEventListener?.("change", (e) => {
         if (e.matches) closeMobileNav();
-    };
-    desktopMq.addEventListener?.("change", handleMqChange);
+    });
 
     const toggleZen = () => body.classList.toggle("zen-mode");
     document.getElementById("zen-toggle")?.addEventListener("click", toggleZen);
@@ -343,7 +340,6 @@ function buildTableOfContents() {
             h2.id = "section-" + (idx + 1);
         }
 
-        // Read complete heading text before appending the "#" anchor
         const headingText = h2.textContent.trim();
 
         const anchor = document.createElement("a");
@@ -601,7 +597,6 @@ function initTextToSpeech() {
             isPlaying = true;
             playPauseBtn.textContent = pauseLabel;
 
-            // Mobile Safari/Android fallback if speechSynthesis.resume() fails silently
             const resumeToken = runToken;
             setTimeout(() => {
                 if (isPlaying && resumeToken === runToken && !window.speechSynthesis.speaking) {
@@ -658,11 +653,24 @@ function initTextToSpeech() {
     });
 }
 
-/* --- 8. Build Prev/Next Links Directly from Sidebar Order --- */
+/* --- 8. Build Prev/Next Links Sorted Globally by Document Number (data-order) --- */
 function buildSequentialNavigation() {
-    const navLinks = Array.from(document.querySelectorAll("#nav-tree .nav-link"));
+    const navLinks = Array.from(document.querySelectorAll("#nav-tree .nav-link"))
+        .map((link, domIndex) => {
+            const parsedOrder = parseInt(link.getAttribute("data-order") || "", 10);
+            return {
+                link,
+                domIndex,
+                order: Number.isNaN(parsedOrder) ? 9999 : parsedOrder
+            };
+        })
+        .sort((a, b) => (a.order - b.order) || (a.domIndex - b.domIndex))
+        .map(item => item.link);
+
     const activeIndex = navLinks.findIndex(link => link.classList.contains("active"));
     if (activeIndex === -1) return;
+
+    navLinks[activeIndex].closest("details")?.setAttribute("open", "");
 
     const prevCard = document.getElementById("nav-prev");
     const nextCard = document.getElementById("nav-next");
